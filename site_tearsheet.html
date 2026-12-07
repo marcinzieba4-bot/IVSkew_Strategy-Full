@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long/Short IV Skew — ZembiHF</title>
+<meta name="description" content="Long/Short IV Skew: a sector-neutral US equity strategy driven by options-market skew. Simulated returns, risk statistics and monthly performance.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root { color-scheme: light; --ink:#0b0b0b; --muted:#52514e; --faint:#898781; --line:#e1e0d9; --panel:#fcfcfb; --soft:#f4f4f1;
+          --a:#2a78d6; --b:#7a5af5; --spy:#a3a29b; --pos:#1a7f52; --neg:#b4432b;
+          --p1:#e4f2ea; --p2:#bfe0cc; --p3:#86c6a3; --n1:#f8e7e2; --n2:#efc3b6; --n3:#e0927c; }
+  body { background:#ffffff; color:var(--ink); margin:0; font-family:'IBM Plex Sans',system-ui,sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:40px 20px 64px; }
+  a { color:var(--a); }
+  .back { font-size:13px; text-decoration:none; color:var(--faint); }
+  header h1 { font-size:32px; font-weight:700; margin:10px 0 6px; letter-spacing:-0.01em; text-wrap:balance; }
+  header p { color:var(--muted); margin:0 0 8px; font-size:15px; max-width:66ch; line-height:1.6; }
+  .meta { color:var(--faint); font-size:12px; text-transform:uppercase; letter-spacing:0.08em; margin-top:10px; }
+  section { background:var(--panel); border:1px solid rgba(11,11,11,0.10); border-radius:6px; padding:22px 24px 18px; margin-top:24px; }
+  h2 { font-size:20px; margin:0 0 6px; }
+  .sub { color:var(--faint); font-size:12.5px; margin:0 0 12px; }
+  .tiles { display:flex; gap:10px; margin:22px 0 4px; flex-wrap:wrap; }
+  .tile { background:var(--soft); border-radius:5px; padding:10px 16px; display:flex; flex-direction:column; gap:2px; min-width:112px; flex:1; }
+  .tile span { font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:0.06em; }
+  .tile b { font-size:21px; font-variant-numeric:tabular-nums; }
+  .tile.hero { background:#0b0b0b; } .tile.hero span { color:#c3c2b7; } .tile.hero b { color:#fcfcfb; }
+  .toggle { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+  .toggle button { font:500 12.5px 'IBM Plex Sans',sans-serif; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:16px; padding:4px 11px; cursor:pointer; display:flex; align-items:center; gap:6px; }
+  .toggle button[aria-pressed="false"] { opacity:.45; }
+  .toggle button:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
+  .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
+  svg text { fill:var(--faint); font-family:'IBM Plex Mono',monospace; font-size:11px; }
+  .tbl { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th, td { padding:6px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  th:first-child, td:first-child { text-align:left; }
+  td { font-family:'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; }
+  td.lbl { font-family:'IBM Plex Sans',sans-serif; color:var(--muted); }
+  td.yr { font-weight:600; border-left:1px solid var(--line); }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  ul { margin:6px 0 0; padding-left:20px; line-height:1.6; color:var(--muted); font-size:14px; max-width:72ch; }
+  li + li { margin-top:4px; }
+  .cta { display:inline-block; margin-top:14px; background:#0b0b0b; color:#fcfcfb; text-decoration:none; padding:9px 16px; border-radius:5px; font-size:14px; font-weight:600; }
+  .note { color:var(--faint); font-size:12px; line-height:1.55; margin-top:10px; max-width:80ch; }
+  @media (max-width:600px){ header h1{font-size:26px} section{padding:18px 14px 14px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="/strategies/">&larr; All strategies</a>
+    <h1>Long/Short IV Skew</h1>
+    <p>A sector-neutral US equity strategy that reads the options market. Each stock's implied-volatility skew shows how much investors are paying for downside protection compared with upside exposure. Combined with price behaviour, it separates trends the options market is confirming from sell-offs where fear already looks priced in.</p>
+    <p>The book holds up to one long per sector in each of two sleeves (at most 18 names across nine SPDR sectors). Each long is paired with a short in its own sector ETF, so returns come from stock selection rather than from market or sector direction. Baskets are rebuilt on a fixed schedule of roughly three weeks.</p>
+    <div class="meta" id="meta"></div>
+    <div class="tiles" id="tiles"></div>
+    <a class="cta" href="/Strategies/LongShortIVSkew/signals/">Current signals and live basket &rarr;</a>
+  </header>
+
+  <section>
+    <h2>Growth of $100,000</h2>
+    <p class="sub">Daily marked, log scale. The long/short book is the strategy. The index-hedged variant replaces the sector ETF shorts with a single SPY short. Click a series to toggle it.</p>
+    <div class="toggle" id="legend"></div>
+    <div id="nav"></div>
+    <h2 style="margin-top:18px">Drawdown</h2>
+    <div id="dd"></div>
+  </section>
+
+  <section>
+    <h2>Monthly returns</h2>
+    <p class="sub">Long/short book, % per month. The last two columns are the book's calendar year and SPY's for comparison.</p>
+    <div class="tbl"><table id="mtab"></table></div>
+  </section>
+
+  <section>
+    <h2>Risk statistics</h2>
+    <p class="sub">From daily marked returns. Sharpe and Sortino are measured over T-bills.</p>
+    <div class="tbl"><table id="risk"></table></div>
+  </section>
+
+  <section>
+    <h2>Calendar years</h2>
+    <div class="tbl"><table id="years"></table></div>
+  </section>
+
+  <section>
+    <h2>How it is run</h2>
+    <ul>
+      <li><b>Universe:</b> the 20 largest holdings of nine SPDR sector ETFs (XLK, XLY, XLV, XLI, XLC, XLB, XLE, XLP, XLU).</li>
+      <li><b>Two long sleeves:</b> <i>Momentum</i>, trending names whose options pricing confirms the move; and <i>Reversal</i>, names after a sell-off where options pricing suggests fear has peaked.</li>
+      <li><b>Hedge:</b> each long is paired with an equal-dollar short in its sector ETF. Net exposure is close to zero and the book's beta to SPY has been about 0.1.</li>
+      <li><b>Sizing:</b> each of the 18 slots gets 1/18 of capital. A slot with no qualifying name stays in cash.</li>
+      <li><b>Schedule:</b> signals are taken at the close and executed at the next close. The basket is held to the next scheduled rebalance.</li>
+      <li><b>What we tested and dropped:</b> shorting single stocks on the opposite skew signals lost money in every form tried, with stock or with puts. The short side is left to sector ETFs.</li>
+    </ul>
+  </section>
+
+  <p class="note"><b>Important.</b> All figures are simulated: a backtest from June 2018, not a record of live trading. They assume 10 bp per side on stocks and 2 bp on ETFs, with idle capital in T-bills. Borrow costs and market impact are not modelled. The stock universe uses today's index constituents, which flatters historical returns (survivorship bias). Implied-volatility data: VolVue / AlphaQuery. Past performance, simulated or real, does not predict future results. This is not investment advice.</p>
+</div>
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const pct = (x, d=1) => (x >= 0 ? '+' : '−') + Math.abs(x*100).toFixed(d) + '%';
+const cls = x => x >= 0 ? 'pos' : 'neg';
+const P = D.pnl, A = D.risk.A;
+$('meta').textContent = `${P.start} → ${D.asof} · daily marked · simulated`;
+$('tiles').innerHTML = [['CAGR', pct(A.CAGR), 1], ['Sharpe', A.Sharpe.toFixed(2)], ['Max drawdown', pct(A['Max drawdown'])], ['Beta to SPY', A['Beta to SPY'].toFixed(2)], ['Positive months', (A['Positive months']*100).toFixed(0) + '%'], ['YTD ' + D.asof.slice(0,4), pct(D.perf.ytd)]]
+  .map(([k, v, h]) => `<div class="tile${h ? ' hero' : ''}"><span>${k}</span><b>${v}</b></div>`).join('');
+
+const SER = [['A','Long/short book','--a',true],['B','Index-hedged variant','--b',false],['SPY','SPY','--spy',true]];
+const on = Object.fromEntries(SER.map(s => [s[0], s[3]]));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function years(d, X, W, H, m, ih){ let g='', ly=''; d.forEach((s,i)=>{ const y=s.slice(0,4); if(y!==ly){ ly=y; g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${m.t}" y2="${m.t+ih}" stroke="${css('--line')}" stroke-dasharray="2 3"/>`; if(X(i)<W-m.r-26) g+=`<text x="${X(i)+3}" y="${H-6}">${W<560?"'"+y.slice(2):y}</text>`; }}); return g; }
+function draw(){
+  const d = P.dates, n = d.length;
+  let el = $('nav'), W = Math.max(300, el.clientWidth), H = Math.round(Math.min(380, Math.max(230, W*.42))), m = {l:52,r:10,t:10,b:22}, iw = W-m.l-m.r, ih = H-m.t-m.b;
+  const act = SER.filter(s => on[s[0]]);
+  let lo = 1, hi = 1; act.forEach(([k]) => P.nav[k].forEach(v => { lo = Math.min(lo,v); hi = Math.max(hi,v); })); lo *= .93; hi *= 1.07;
+  const X = i => m.l + i/(n-1)*iw, Y = v => m.t + (Math.log(hi)-Math.log(v))/(Math.log(hi)-Math.log(lo))*ih;
+  let g = years(d,X,W,H,m,ih);
+  [0.75,1,1.5,2,3,4,5].filter(t => t>=lo && t<=hi).forEach(t => g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${css('--line')}" stroke-width="${t===1?1.4:1}"/><text x="${m.l-6}" y="${Y(t)+4}" text-anchor="end">$${Math.round(t*100)}k</text>`);
+  act.forEach(([k,,c]) => { g += `<polyline points="${P.nav[k].map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${css(c)}" stroke-width="${k==='A'?2.2:1.3}" stroke-linejoin="round"/><circle cx="${X(n-1)}" cy="${Y(P.nav[k][n-1])}" r="3" fill="${css(c)}"/>`; });
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Growth of 100,000 dollars">${g}</svg>`;
+  el = $('dd'); H = 150; ih = H-m.t-m.b;
+  const dlo = Math.min(...act.flatMap(([k]) => P.dd[k]))*1.05, Yd = v => m.t + v/dlo*ih;
+  g = years(d,X,W,H,m,ih);
+  [0,-0.1,-0.2,-0.3].filter(v => v>=dlo).forEach(v => g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Yd(v)}" y2="${Yd(v)}" stroke="${css('--line')}"/><text x="${m.l-6}" y="${Yd(v)+4}" text-anchor="end">${(v*100).toFixed(0)}%</text>`);
+  act.slice().reverse().forEach(([k,,c]) => g += `<path d="M${X(0)},${Yd(0)} ${P.dd[k].map((v,i)=>`L${X(i).toFixed(1)},${Yd(v).toFixed(1)}`).join(' ')} L${X(n-1)},${Yd(0)} Z" fill="${css(c)}" fill-opacity="${k==='A'?.35:.14}" stroke="${css(c)}" stroke-width="1.1"/>`);
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Drawdown">${g}</svg>`;
+  $('legend').innerHTML = SER.map(([k,l,c]) => `<button type="button" data-k="${k}" aria-pressed="${on[k]}"><span class="sw" style="background:var(${c})"></span>${l} <span style="color:var(--faint)">$${Math.round(P.nav[k][n-1]*100)}k</span></button>`).join('');
+}
+$('legend').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; on[b.dataset.k] = !on[b.dataset.k]; draw(); });
+draw(); addEventListener('resize', draw);
+
+const shade = x => { const a = Math.abs(x); if (a < .0025) return ''; const l = a < .02 ? 1 : a < .05 ? 2 : 3; return `background:var(--${x>0?'p':'n'}${l})`; };
+const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const YA = P.yearly.A, YS = P.yearly.SPY;
+$('mtab').innerHTML = '<tr><th>Year</th>' + MN.map(x => `<th>${x}</th>`).join('') + '<th>Year</th><th>SPY</th></tr>' +
+  Object.keys(YA).map(y => `<tr><td>${y}</td>` + MN.map((_, i) => { const v = P.monthly.A[`${y}-${String(i+1).padStart(2,'0')}`]; return v == null ? '<td></td>' : `<td style="${shade(v)}">${(v*100).toFixed(1)}</td>`; }).join('') +
+    `<td class="yr ${cls(YA[y])}">${pct(YA[y])}</td><td class="${cls(YS[y])}">${pct(YS[y])}</td></tr>`).join('');
+
+const RK = [['CAGR','p'],['Total return','p0'],['Volatility','p'],['Sharpe','n'],['Sortino','n'],['Max drawdown','p'],['Calmar','n'],['Longest drawdown (days)','i'],['Positive months','x'],['Best month','p'],['Worst month','p'],['Monthly VaR 95%','p'],['Monthly CVaR 95%','p'],['Beta to SPY','n'],['Correlation to SPY','n']];
+const fmt = (t, x) => t === 'p' ? pct(x) : t === 'p0' ? pct(x,0) : t === 'x' ? (x*100).toFixed(0) + '%' : t === 'i' ? String(Math.round(x)) : x.toFixed(2);
+$('risk').innerHTML = '<tr><th>Metric</th><th>Long/short book</th><th>Index-hedged variant</th><th>SPY</th></tr>' +
+  RK.map(([k, t]) => `<tr><td class="lbl">${k}</td>` + ['A','B','SPY'].map(b => `<td>${fmt(t, D.risk[b][k])}</td>`).join('') + '</tr>').join('');
+$('years').innerHTML = '<tr><th></th>' + Object.keys(YA).map(y => `<th>${y}</th>`).join('') + '</tr>' +
+  [['A','Long/short book'],['B','Index-hedged variant'],['SPY','SPY']].map(([k,l]) => `<tr><td class="lbl">${l}</td>` + Object.keys(YA).map(y => `<td class="${cls(P.yearly[k][y])}">${pct(P.yearly[k][y])}</td>`).join('') + '</tr>').join('');
+</script>
+</body>
+</html>
