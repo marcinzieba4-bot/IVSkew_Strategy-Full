@@ -51,7 +51,7 @@
 
   <h2>Recent baskets</h2>
   <div class="tbl"><table id="hist"></table></div>
-  <div class="cap">Return of the whole long/short book over each basket's holding period, compared with SPY over the same dates.</div>
+  <div class="cap">Return of the whole long/short book over each basket's holding period, after costs.</div>
 
   <div class="more">The full track record, risk statistics and monthly returns are in the <a href="/Strategies/LongShortIVSkew/">Long/Short IV Skew tear sheet</a>.</div>
 
@@ -68,18 +68,18 @@ const nM = pos.filter(p => p.sleeve === 'Momentum').length, nR = pos.length - nM
 $('h1').textContent = `Current signals: ${pos.length} long positions, rebalanced ${day(D.entry_date)}`;
 $('byline').textContent = `Updated at the ${day(D.asof)} close · basket opened ${day(D.entry_date)} · next scheduled rebalance around ${day(D.next_rebalance)}`;
 $('strip').innerHTML = [
-  ['This basket', pct(P.basket), 'since ' + day(D.entry_date) + ' · SPY ' + pct(P.basket_spy)],
+  ['This basket', pct(P.basket), 'since ' + day(D.entry_date)],
   ['Month to date', pct(P.mtd), D.asof.slice(0,7)],
-  ['Year to date', pct(P.ytd), 'SPY ' + pct(P.ytd_spy)],
+  ['Year to date', pct(P.ytd), D.asof.slice(0,4)],
   ['Last 12 months', pct(P.l12m), 'rolling'],
-  ['Since inception', pct(P.inception, 0), 'since ' + day(D.inception) + ' · SPY ' + pct(P.inception_spy, 0)],
+  ['Since inception', pct(P.inception, 0), 'since ' + day(D.inception)],
 ].map(([k, v, s]) => `<div><span>${k}</span><b class="${cls(parseFloat(v.replace('−','-')))}">${v}</b><small>${s}</small></div>`).join('');
 const best = pos.slice().sort((a,b) => b.rel - a.rel), up = pos.filter(p => p.rel > 0).length;
 const empty = 18 - pos.length;
 $('lede').innerHTML = `The model holds <b>${pos.length} stocks</b>: ${nM} in the Momentum sleeve and ${nR} in the Reversal sleeve. Each is paired with a short in its own sector ETF.${empty ? ` ${empty} of the 18 slots had no qualifying stock this time and sit in cash.` : ''} ` +
-  `Since the basket opened on ${day(D.entry_date)} the book is <b class="${cls(P.basket)}">${pct(P.basket, 2)}</b>, against ${pct(P.basket_spy, 2)} for SPY. ` +
+  `Since the basket opened on ${day(D.entry_date)} the book is <b class="${cls(P.basket)}">${pct(P.basket, 2)}</b>. ` +
   `${up} of ${pos.length} positions are ahead of their sector ETF, led by ${best[0].ticker} (${pct(best[0].rel)}) and ${best[1].ticker} (${pct(best[1].rel)}). ${best[best.length-1].ticker} is the weakest (${pct(best[best.length-1].rel)}). ` +
-  `Year to date the strategy is ${pct(P.ytd)}, against ${pct(P.ytd_spy)} for SPY.`;
+  `Year to date the strategy is ${pct(P.ytd)}. Because every long is hedged with its sector ETF, these returns come from stock selection, not from the direction of the market.`;
 let rows = '<tr><th>Ticker</th><th>Sector</th><th>Entry</th><th>Last</th><th>Return</th><th>Sector ETF</th><th>vs sector</th></tr>';
 ['Reversal','Momentum'].forEach(sl => {
   const g = pos.filter(p => p.sleeve === sl).sort((a,b) => b.rel - a.rel);
@@ -89,8 +89,8 @@ let rows = '<tr><th>Ticker</th><th>Sector</th><th>Entry</th><th>Last</th><th>Ret
 });
 $('pos').innerHTML = rows;
 $('poscap').textContent = `All positions entered at the ${day(D.entry_date)} close. "Last" is the ${day(D.asof)} close. "vs sector" is the stock's return minus its sector ETF's, i.e. the long/short pair's return before costs.`;
-$('hist').innerHTML = '<tr><th>Opened</th><th>Closed</th><th>Book</th><th>SPY</th></tr>' +
-  D.history.map(h => `<tr><td>${day(h.entry)}</td><td>${day(h.exit)}</td><td class="${cls(h.ret)}">${pct(h.ret, 2)}</td><td class="${cls(h.spy)}">${pct(h.spy, 2)}</td></tr>`).join('');
+$('hist').innerHTML = '<tr><th>Opened</th><th>Closed</th><th>Book return</th></tr>' +
+  D.history.map(h => `<tr><td>${day(h.entry)}</td><td>${day(h.exit)}</td><td class="${cls(h.ret)}">${pct(h.ret, 2)}</td></tr>`).join('');
 </script>
 </body>
 </html>
