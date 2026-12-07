@@ -1,0 +1,119 @@
+<title>Skew Book P&amp;L</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f5f6f3;--panel:#fff;--ink:#17201c;--muted:#5b665f;--line:#dde2dc;--soft:#eef1ec;--accent:#0f5f73;--long:#177a57;--short:#b0452c;--spy:#8b938d;--b:#1f3f99;--c:#8a3b6b;
+--p1:#e3f1ea;--p2:#b9dfcb;--p3:#7cc4a0;--n1:#f6e4df;--n2:#ecbcad;--n3:#dd8a71;
+--sans:"IBM Plex Sans",system-ui,sans-serif;--cond:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101512;--panel:#171e1a;--ink:#e2e8e4;--muted:#98a39c;--line:#2a332e;--soft:#1d2621;--accent:#5fb4c9;--long:#4cc293;--short:#e57f63;--spy:#7d877f;--b:#8ea6f0;--c:#d07fb0;
+--p1:#18301f;--p2:#1f4a33;--p3:#2a6b48;--n1:#3a221b;--n2:#5a2e22;--n3:#7d3a28}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101512;--panel:#171e1a;--ink:#e2e8e4;--muted:#98a39c;--line:#2a332e;--soft:#1d2621;--accent:#5fb4c9;--long:#4cc293;--short:#e57f63;--spy:#7d877f;--b:#8ea6f0;--c:#d07fb0;
+--p1:#18301f;--p2:#1f4a33;--p3:#2a6b48;--n1:#3a221b;--n2:#5a2e22;--n3:#7d3a28}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;padding:0 16px}
+main{max-width:1080px;margin:0 auto;padding-block:36px 56px;display:flex;flex-direction:column;gap:30px}
+h1,h2{font-family:var(--cond);margin:0;text-wrap:balance;line-height:1.15}h1{font-size:clamp(26px,4vw,38px)}h2{font-size:20px}
+p{margin:0;max-width:70ch}.note{font-size:13px;color:var(--muted)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec{display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font:500 13px var(--sans);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:20px;padding:5px 12px;cursor:pointer;display:flex;gap:7px;align-items:center}
+.tabs button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sw{width:14px;height:3px;border-radius:2px;display:inline-block}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tiles>div{background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.big{font-family:var(--mono);font-size:22px;font-weight:500}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 12px 6px}
+svg text{fill:var(--muted);font-family:var(--mono);font-size:11px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font:600 11.5px var(--sans);color:var(--muted);background:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:0}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.yr{font-weight:600;border-left:1px solid var(--line)}
+.pos{color:var(--long)}.neg{color:var(--short)}
+</style>
+<main>
+  <header class="sec">
+    <span class="eyebrow">IV-skew sector book · 3-week baskets · marked daily · <span id="span"></span></span>
+    <h1>P&amp;L and monthly returns</h1>
+    <p>The same picks as the backtest: up to 18 long slots (G1 + G3, one per sector), each 1/18 of capital, rebuilt every 15 trading days. Positions are marked to market every day, costs are charged at entry and exit, and idle capital earns T-bills. The basket still open is marked to the last close. Skew is from the VolVue archive, with 23 Oct – 4 Dec 2026 filled from AlphaQuery.</p>
+  </header>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <section class="tiles" id="tiles"></section>
+  <section class="sec">
+    <h2>Growth of <span id="cap"></span></h2>
+    <div class="panel"><div id="nav"></div></div>
+    <h2>Drawdown</h2>
+    <div class="panel"><div id="dd"></div></div>
+    <p class="note">The thick line is the selected book; grey is SPY. Log scale on the growth chart.</p>
+  </section>
+  <section class="sec">
+    <h2>Monthly returns: <span id="mtitle"></span></h2>
+    <div class="tbl"><table id="mtab"></table></div>
+    <p class="note">Cell shading scales with size: green is positive, red negative. 2018 starts in June. <span id="lastnote"></span></p>
+  </section>
+  <section class="sec">
+    <h2>Calendar years, all books</h2>
+    <div class="tbl"><table id="ytab"></table></div>
+  </section>
+</main>
+<script>
+const R = __DATA__;
+const $ = id => document.getElementById(id);
+const col = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pct = (x,d=1) => (x>=0?'+':'') + (x*100).toFixed(d) + '%';
+const KEYS = ['A','B','C','SPY'], COLS = {A:'--accent',B:'--b',C:'--c',SPY:'--spy'};
+let sel = 'A';
+$('span').textContent = R.start + ' → ' + R.asof;
+$('cap').textContent = '$' + R.capital.toLocaleString('en-US');
+function tabs(){ $('tabs').innerHTML = KEYS.map(k => `<button type="button" role="tab" id="tab-${k}" data-k="${k}" aria-pressed="${k===sel}"><span class="sw" style="background:var(${COLS[k]})"></span>${R.names[k]}</button>`).join(''); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; sel = b.dataset.k; render(); });
+function tiles(){
+  const s = R.stats[sel];
+  $('tiles').innerHTML = [['Total return',pct(s.total,0)],['CAGR',pct(s.cagr)],['Volatility',(s.vol*100).toFixed(1)+'%'],['Sharpe',s.sharpe.toFixed(2)],['Max drawdown',pct(s.maxdd)],['Positive months',(s.pos_months*100).toFixed(0)+'%'],['Best month',pct(s.best_month)],['Worst month',pct(s.worst_month)]]
+    .map(([h,v]) => `<div><span class="eyebrow">${h}</span><span class="big">${v}</span></div>`).join('');
+}
+function yt(d,X,W,H,m,ih){ let g='', ly=''; d.forEach((s,i)=>{const y=s.slice(0,4); if(y!==ly){ly=y; g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${m.t}" y2="${m.t+ih}" stroke="${col('--line')}" stroke-dasharray="2 3"/>`; if(X(i)<W-m.r-26) g+=`<text x="${X(i)+3}" y="${H-7}">${W<560?"'"+y.slice(2):y}</text>`;}}); return g; }
+function charts(){
+  const d = R.dates, n = d.length;
+  let el = $('nav'), W = Math.max(320, el.clientWidth), H = Math.round(Math.min(400, Math.max(240, W*.42))), m = {l:56,r:12,t:10,b:24}, iw = W-m.l-m.r, ih = H-m.t-m.b;
+  const ks = [...new Set(['SPY', sel])];
+  let lo = 1, hi = 1; ks.forEach(k => R.nav[k].forEach(v => {lo=Math.min(lo,v); hi=Math.max(hi,v);})); lo*=.93; hi*=1.07;
+  const X = i => m.l + i/(n-1)*iw, Y = v => m.t + (Math.log(hi)-Math.log(v))/(Math.log(hi)-Math.log(lo))*ih;
+  let g = yt(d,X,W,H,m,ih);
+  [0.75,1,1.5,2,3,4,5].filter(t=>t>=lo&&t<=hi).forEach(t => g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${col('--line')}" stroke-width="${t===1?1.4:1}"/><text x="${m.l-6}" y="${Y(t)+4}" text-anchor="end">$${Math.round(t*R.capital/1000)}k</text>`);
+  ks.forEach(k => { const thick = k===sel; g += `<polyline points="${R.nav[k].map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col(COLS[k])}" stroke-width="${thick?2.3:1.3}" stroke-linejoin="round"/>`; const lv=R.nav[k][n-1]; g += `<circle cx="${X(n-1)}" cy="${Y(lv)}" r="3.2" fill="${col(COLS[k])}"/>`; });
+  const lv = R.nav[sel][n-1];
+  g += `<text x="${m.l+8}" y="${m.t+14}" style="fill:${col('--ink')};font-weight:500">Now $${Math.round(lv*R.capital).toLocaleString('en-US')} · SPY $${Math.round(R.nav.SPY[n-1]*R.capital).toLocaleString('en-US')}</text>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Growth of capital">${g}</svg>`;
+  el = $('dd'); H = 170; ih = H-m.t-m.b;
+  const dlo = Math.min(...R.dd[sel], ...R.dd.SPY)*1.05, Yd = v => m.t + v/dlo*ih;
+  g = yt(d,X,W,H,m,ih);
+  [0,-0.1,-0.2,-0.3].filter(v=>v>=dlo).forEach(v => g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Yd(v)}" y2="${Yd(v)}" stroke="${col('--line')}"/><text x="${m.l-6}" y="${Yd(v)+4}" text-anchor="end">${(v*100).toFixed(0)}%</text>`);
+  const area = (a,c,op) => `<path d="M${X(0)},${Yd(0)} ${a.map((v,i)=>`L${X(i).toFixed(1)},${Yd(v).toFixed(1)}`).join(' ')} L${X(n-1)},${Yd(0)} Z" fill="${col(c)}" fill-opacity="${op}" stroke="${col(c)}" stroke-width="1.2"/>`;
+  if (sel!=='SPY') g += area(R.dd.SPY,'--spy',.15);
+  g += area(R.dd[sel], COLS[sel], .35);
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Drawdown">${g}</svg>`;
+}
+function shade(x){ const a=Math.abs(x); if(a<0.0025) return ''; const lv = a<0.02?1:a<0.05?2:3; return `background:var(--${x>0?'p':'n'}${lv})`; }
+function monthly(){
+  $('mtitle').textContent = R.names[sel];
+  const M = R.monthly[sel], Y = R.yearly[sel], years = Object.keys(Y);
+  const mn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  $('mtab').innerHTML = '<tr><th>Year</th>' + mn.map(x=>`<th>${x}</th>`).join('') + '<th>Year</th><th>SPY</th></tr>' +
+    years.map(y => `<tr><td>${y}</td>` + mn.map((_,i) => { const k = `${y}-${String(i+1).padStart(2,'0')}`, v = M[k]; return v==null ? '<td></td>' : `<td style="${shade(v)}">${(v*100).toFixed(1)}</td>`; }).join('') +
+      `<td class="yr ${Y[y]>=0?'pos':'neg'}">${pct(Y[y])}</td><td class="${R.yearly.SPY[y]>=0?'pos':'neg'}">${pct(R.yearly.SPY[y])}</td></tr>`).join('');
+  $('lastnote').textContent = 'The last month is partial, through ' + R.asof + '.';
+}
+function yearly(){
+  const years = Object.keys(R.yearly.A);
+  $('ytab').innerHTML = '<tr><th>Book</th>' + years.map(y=>`<th>${y}</th>`).join('') + '<th>CAGR</th><th>Sharpe</th><th>Max DD</th></tr>' +
+    KEYS.map(k => `<tr><td>${R.names[k]}</td>` + years.map(y => `<td class="${R.yearly[k][y]>=0?'pos':'neg'}">${pct(R.yearly[k][y])}</td>`).join('') + `<td>${pct(R.stats[k].cagr)}</td><td>${R.stats[k].sharpe.toFixed(2)}</td><td class="neg">${pct(R.stats[k].maxdd)}</td></tr>`).join('');
+}
+function render(){ tabs(); tiles(); charts(); monthly(); }
+render(); yearly();
+addEventListener('resize', charts);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', charts);
+new MutationObserver(charts).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+</script>
