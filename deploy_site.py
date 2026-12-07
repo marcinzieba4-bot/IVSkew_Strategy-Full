@@ -124,9 +124,56 @@ def _retarget(card, note, rsc):
     return card
 
 
-def patch_home(html, note):
-    if f"sd-pfval-{ID}" in html:
-        return html, False
+def _fmt(x):
+    return ("+" if x >= 0 else "−") + f"{abs(x) * 100:.1f}%"
+
+
+def _perf_block(card):
+    """Bottom of the IV Skew card: two lines, since trade initiation and year to date.
+    Keeps the sd-pfval/sd-pfdelta/sd-pfnote ids so strategy-desk.js still fills the signal line."""
+    tone = lambda x: "text-vr-green" if x >= 0 else "text-vr-red"  # noqa: E731
+    lines = [(f"sd-pfnote-{ID}", f"Since trade initiation · {card['entry']}", f"sd-pfval-{ID}", card["since"], "mb-1"),
+             (None, f"Year to date · {card['year']}", f"sd-pfdelta-{ID}", card["ytd"], "")]
+    html = '<div class="border-t border-vr-border pt-3 mt-auto">'
+    rsc_children = []
+    for lid, label, vid, val, mb in lines:
+        lab_attr = f' id="{lid}"' if lid else ""
+        cls_row = ("flex items-center justify-between " + mb).strip()
+        html += (f'<div class="{cls_row}"><span class="text-vr-muted text-sm"{lab_attr}>{label}</span>'
+                 f'<span class="font-serif text-2xl font-bold {tone(val)}" id="{vid}">{_fmt(val)}</span></div>')
+        lab = {"className": "text-vr-muted text-sm", **({"id": lid} if lid else {}), "children": label}
+        rsc_children.append(["$", "div", None, {"className": cls_row, "children": [
+            ["$", "span", None, lab],
+            ["$", "span", None, {"className": f"font-serif text-2xl font-bold {tone(val)}", "id": vid, "children": _fmt(val)}]]}])
+    html += "</div>"
+    el = ["$", "div", None, {"className": "border-t border-vr-border pt-3 mt-auto", "children": rsc_children}]
+    rsc = json.dumps(json.dumps(el, separators=(",", ":"), ensure_ascii=False), ensure_ascii=False)[1:-1]
+    return html, rsc
+
+
+def set_card_perf(html, card):
+    """Replace the bottom block of the IV Skew card, in the HTML and in the React payload."""
+    blk_html, blk_rsc = _perf_block(card)
+    k = html.find(f'id="sd-sigtext-{ID}"')
+    a = html.find('<div class="border-t border-vr-border pt-3 mt-auto">', k)
+    b = _match_div(html, a)
+    html = html[:a] + blk_html + html[b:]
+    k = html.find(f'sd-sigtext-{ID}\\"')
+    a = html.find('[\\"$\\",\\"div\\",null,{\\"className\\":\\"border-t border-vr-border pt-3 mt-auto\\"', k)
+    b = _match_bracket(html, a)
+    return html[:a] + blk_rsc + html[b:]
+
+
+def patch_home(html, note, card):
+    before = html
+    if f"sd-pfval-{ID}" not in html:
+        html = _insert_card(html, note)
+    html = set_card_perf(html, card)
+    assert html.count(f"sd-pfval-{ID}") == 2 and html.count(f"sd-sigtext-{ID}") == 2
+    return html, html != before
+
+
+def _insert_card(html, note):
     # server-rendered HTML
     k = html.find('id="sd-sigdot-insidespx-momentum"')
     a = html.rfind('<div class="rounded-2xl border border-vr-border bg-vr-card p-7 flex flex-col">', 0, k)
@@ -141,7 +188,7 @@ def patch_home(html, note):
     assert n == 2, f"expected 2 'Four systematic strategies', found {n}"
     html = html.replace("Four systematic strategies", "Five systematic strategies")
     assert html.count(f"sd-pfval-{ID}") == 2
-    return html, True
+    return html
 
 
 def main():
@@ -156,7 +203,8 @@ def main():
     st, ch = patch_strategies(get("strategies/index.html"), stats)
     if ch:
         changes["strategies/index.html"] = (st, "text/html")
-    home, ch = patch_home(get("index.html"), note)
+    card = json.load(open(os.path.join(SITE, "desk_card.json")))
+    home, ch = patch_home(get("index.html"), note, card)
     if ch:
         changes["index.html"] = (home, "text/html")
     feed = json.loads(get("data/strategy_desk.json"))

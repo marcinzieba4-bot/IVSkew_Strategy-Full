@@ -105,9 +105,12 @@ def main():
         open(os.path.join(OUT, *dest), "w").write(page)
     n_m = sum(r["sleeve"] == "Momentum" for r in rows)
     entry = {"status": "awaiting", "signal": {
-        "text": f"{len(rows)} longs vs sector ETFs · {n_m} momentum / {len(rows) - n_m} reversal · basket {perf['basket'] * 100:+.1f}% since {e.strftime('%d %b')}",
+        "text": f"{len(rows)} longs vs sector ETFs · {n_m} momentum / {len(rows) - n_m} reversal",
         "as_of": f"{last.date()}T21:00:00+00:00"}}
     json.dump(entry, open(os.path.join(OUT, "desk_entry.json"), "w"), indent=1)
+    # the two headline lines on the home-page card (deploy_site.py writes them into the page)
+    json.dump({"entry": e.strftime("%d %b").lstrip("0"), "since": perf["basket"], "ytd": perf["ytd"],
+               "year": last.year}, open(os.path.join(OUT, "desk_card.json"), "w"), indent=1)
     print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in perf.items()}))
     print("basket", d.date(), e.date(), "->", last.date(), "next", next_rebal, "| positions", len(rows))
     print(entry["signal"]["text"])
