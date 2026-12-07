@@ -12,6 +12,9 @@ This project backtests 3-week sector baskets built from VolVue 90-day IV skew (`
 A position is entered at the close after the signal and held for 15 trading days, with 10 bp cost per side.
 
 ```bash
+# VolVue API lapsed? rebuild data/ from the S3 archive (AWS_Key / AWS_PASS env vars):
+python restore_from_s3.py          # VolVue history 2018 -> 2026-10-22 + Yahoo prices
+python alphaquery_today.py         # today's skew from AlphaQuery public pages -> today's G1/G3 list
 export VOLVUE_API_KEY=...          # GET https://api.volvue.com/query?apiKey=..&format=json&data=<SQL on table `data`>
 python fetch_data.py               # VolVue skew + Yahoo adjusted closes -> data/
 python backtest.py                 # stats, trades, current basket -> output/

@@ -52,6 +52,7 @@ def load():
     v = pd.read_csv(os.path.join(DATA, "volvue_skew90.csv"), parse_dates=["date"])
     v.loc[(v.iv_skew_90 < -10) | (v.iv_skew_90 > 40), "iv_skew_90"] = np.nan   # bad prints
     skew = v.pivot_table(index="date", columns="ticker", values="iv_skew_90")
+    px = px.loc[:skew.index.max()]  # backtest only where skew data exists
     skew = skew.reindex(px.index).ffill(limit=3)
     return px, skew
 
