@@ -35,6 +35,7 @@ SERIES = {"S000062095": "XLC", "S000006408": "XLY", "S000006409": "XLP", "S00000
           "S000006412": "XLV", "S000006413": "XLI", "S000006414": "XLB", "S000051152": "XLRE", "S000006415": "XLK",
           "S000006416": "XLU"}
 TRADED = ["XLK", "XLY", "XLV", "XLI", "XLC", "XLB", "XLE", "XLP", "XLU"]
+ALL_SECTORS = TRADED + ["XLF", "XLRE"]   # XLF / XLRE lists only give S&P names their sector (for hedging)
 FUNDS = {"COMMUNICATION SERVICES": "XLC", "CONSUMER DISCRETIONARY": "XLY", "CONSUMER STAPLES": "XLP", "ENERGY": "XLE",
          "FINANCIAL": "XLF", "HEALTH CARE": "XLV", "INDUSTRIAL": "XLI", "MATERIALS": "XLB", "REAL ESTATE": "XLRE",
          "TECHNOLOGY": "XLK", "UTILITIES": "XLU"}
@@ -215,7 +216,7 @@ def build():
     rk = n.groupby(["date", "fund", "issuer"]).value.sum().groupby(["date", "fund"]).rank(ascending=False).rename("rk")
     n = n.join(rk, on=["date", "fund", "issuer"])
     near = ((n.fund == "SPY") & (n.rk <= 150)) | ((n.fund != "SPY") & (n.rk <= 55))
-    n = n[near & ((n.fund == "SPY") | n.fund.isin(TRADED))]
+    n = n[near & ((n.fund == "SPY") | n.fund.isin(ALL_SECTORS))]
     foreign = n.cusip.isna() | (n.cusip == "000000000")
     cus = figi(sorted(set(n.loc[~foreign, "cusip"])), "cusip")
     isn = figi(sorted(set(n.loc[foreign, "isin"].dropna())), "isin")
@@ -241,7 +242,7 @@ def build():
 
     rows = []
     for (d, f), df in allh.groupby(["date", "fund"]):
-        if f in TRADED or f == "SPY":
+        if f in ALL_SECTORS or f == "SPY":
             t = top(df, 100 if f == "SPY" else 40)
             rows.append(t.assign(date=d, fund=f))
     u = pd.concat(rows).reset_index(drop=True)[["date", "fund", "rank", "ticker", "name", "value"]]
@@ -258,7 +259,7 @@ def fetch_data(u):
     import pyarrow.parquet as pq
     import boto3
     from fetch_data import fetch_yahoo
-    tick = sorted(set(u.ticker.dropna()))
+    tick = sorted(set(u.ticker.dropna()) | {"XLF", "XLRE"})
     syms = sorted({s for t in tick for s, _ in VV_SPLICE.get(t, [(t, None)])})
     key, secret = os.environ["AWS_Key"], os.environ["AWS_Pass"]
     s3 = boto3.session.Session(aws_access_key_id=key, aws_secret_access_key=secret).client("s3")

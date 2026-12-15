@@ -45,6 +45,25 @@ Same engine and costs as the traded book, to 2026-10-22:
   The same 40-name rules on the Sep-2026 lists show 11.4%.
 - 19 delisted names have no Yahoo prices (XLC 26% and XLE 16% of membership) and are left out. PARA's Yahoo series is another security and is excluded too.
 
+**Mean-reversion leg only (`meanrev_test.py`, output/meanrev_grid.csv, output/meanrev_test.json).** Buy high-skew large caps that have pulled back from their 60-day high, on the point-in-time universes. The grid has 1,440 settings:
+- universe: sector top 20 / top 40 with one name per sector, or the SPY top 100 with the 10 best names, hedged with SPY or the stock's own sector ETF;
+- skew 4 / 5 / 6;
+- pullback -5 / -8 / -12%;
+- ranking by deepest pullback or by highest skew;
+- hold 10 / 20 / 30 / 60 days;
+- exit: none, stop -10% or -20% vs the hedge, exit at recovery to the high, or recovery + stop.
+
+Settings are chosen on 2018-06..2022-06 and judged on 2022-07..2026-10.
+
+| Candidate | CAGR | Sharpe | MaxDD | Sharpe 2018-22 → 2022-26 | Random |
+|---|---|---|---|---|---|
+| A: best single first-half setting (SPY top 100 with own-sector hedge, skew>=5, -12%, ranked by skew, 30d, exit at recovery) | 5.6% | 0.76 | -7.3% | 1.05 → 0.50 | 1.9% |
+| B: best value of each setting on the first half (sector top 20, skew>=6, -12%, deepest first, 60d, exit at recovery) | 7.0% | 0.78 | -7.6% | 0.94 → 0.63 | 2.8% |
+| C: region good in both halves, chosen after seeing them (SPY top 100 with own-sector hedge, skew>=5, -12%, deepest first, 30d, no exit) | 7.5% | 0.73 | -10.2% | 0.53 → 1.04 | 2.4% |
+
+What holds in both halves: deeper pullbacks, ranking by deepest pullback, holds of 20-60 days, and the S&P top 100 with own-sector hedges. Stops change little; recovery + stop -10% mainly cuts drawdowns. Only 3-5 names qualify per weekly basket, so on average 26-46% of capital is invested.
+
+
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
 
 ```bash
