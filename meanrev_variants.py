@@ -4,12 +4,12 @@
    (N = 100, with 50 / 150 / 200 as a check). "gate+exit" also sells open names at the next close after
    SPY closes below the average. Random large caps under the same gate show whether the gate helps the
    rule or only cuts market exposure.
-2. Defensive sleeve as the hedge: the DispersionForRetail no-sector DefensiveBook
-   (output/defensive_nosector_daily.csv from defensive_sleeve.py), either as a capital split rebalanced
+2. The dispersion sleeve of DispersionForRetail's DefensiveBook as the hedge (the option book alone at 3.75x,
+   no TLT; output/dispersion_sleeve_daily.csv from dispersion_sleeve.py), either as a capital split rebalanced
    monthly, or stacked on top of the full C book (its return over cash added at scale h; needs margin
    for both books in one account).
 
-All rows are on the window both books cover (the sleeve's legs end 2026-10-02).
+All rows are on the window both books cover.
 Writes output/meanrev_variants.json.
 """
 import json
@@ -74,7 +74,7 @@ def main():
     def gate(pk, n, keep=True):
         return {i: v for i, v in pk.items() if above[n][i] == keep}
 
-    d = pd.read_csv(os.path.join(bt.OUT, "defensive_nosector_daily.csv"), index_col=0, parse_dates=True)
+    d = pd.read_csv(os.path.join(bt.OUT, "dispersion_sleeve_daily.csv"), index_col=0, parse_dates=True)
     end = min(idx[-1], d.index[-1])
     win = idx[idx <= end]
     rf = dcs
@@ -93,13 +93,12 @@ def main():
     rets["C hedged (sector ETF), fixed (always)"] = series(hedged, full=False)
     rets = {k: v.reindex(win) for k, v in rets.items()}
     c_full, c_gate = rets["C unhedged, full basket (always)"], rets["C unhedged full, SPY > SMA100 gate"]
-    rets["Defensive sleeve alone (k=1)"] = dfn
-    for wc in (0.7, 0.5):
-        rets[f"split {wc:.0%} C full / {1 - wc:.0%} defensive"] = blend([c_full, dfn], [wc, 1 - wc])
-    rets["split 50% C gated / 50% defensive"] = blend([c_gate, dfn], [0.5, 0.5])
-    for h in (0.5, 1.0, 1.5):
-        rets[f"C full + defensive stacked at k={h}"] = c_full + h * defx
-    rets["C gated + defensive stacked at k=1"] = c_gate + defx
+    rets["Dispersion sleeve alone (3.75x)"] = dfn
+    for wc in (0.7, 0.5, 0.3):
+        rets[f"split {wc:.0%} C full / {1 - wc:.0%} dispersion"] = blend([c_full, dfn], [wc, 1 - wc])
+    rets["split 50% C fixed / 50% dispersion"] = blend([rets["C unhedged, fixed 1/10 (always)"], dfn], [0.5, 0.5])
+    for h in (0.5, 1.0):
+        rets[f"C full + dispersion stacked at {h * 3.75:.2f}x"] = c_full + h * defx
     rets["SPY buy & hold"] = spy.reindex(win).fillna(0.0)
 
     res = {k: mn.describe(v, rf, spy) for k, v in rets.items()}
@@ -134,10 +133,10 @@ def main():
     print(out[keep].round(3).to_string())
     print(pd.DataFrame(episodes).round(3).to_string())
     print(pd.DataFrame(yearly).T.round(3).to_string())
-    print("corr C full vs defensive:", {k: round(v, 2) for k, v in corr.items()},
+    print("corr C full vs dispersion sleeve:", {k: round(v, 2) for k, v in corr.items()},
           "| share of weeks with names that pass the gate:", {k: round(v, 2) for k, v in weeks.items()})
     json.dump({"window": [str(win[0].date()), str(win[-1].date())], "results": out.reset_index().to_dict("records"),
-               "yearly": yearly, "episodes": episodes, "corr_c_defensive": corr, "weeks_passing_gate": weeks},
+               "yearly": yearly, "episodes": episodes, "corr_c_dispersion": corr, "weeks_passing_gate": weeks},
               open(os.path.join(bt.OUT, "meanrev_variants.json"), "w"), default=float, indent=1)
 
 

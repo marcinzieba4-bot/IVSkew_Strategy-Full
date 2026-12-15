@@ -77,33 +77,48 @@ What holds in both halves: deeper pullbacks, ranking by deepest pullback, holds 
 
 The rule beat all 30 random books on CAGR and alpha. Without the hedge the stock-picking alpha stays about the same, 4-6% a year, but it now rides on market-sized swings, so the alpha's t-stat falls to about 1. The Sharpe is only a little above SPY's, and 2024 was -1% against SPY +25%. Rough CFD cost (5% a year on the long notional, no interest on account cash): full basket 1x 14.0% / -31%, 2x 22.9% / -55%. Long-only at 1x is cheaper in real shares than in CFDs.
 
-**Two variants of unhedged C (`meanrev_variants.py`, output/meanrev_variants.json), 2018-06..2026-10-02.**
+**Two variants of unhedged C (`meanrev_variants.py`, output/meanrev_variants.json), 2018-06..2026-10-22.**
 
 *1. Trend gate: buy a basket only if SPY closed above its 100-day average.* This hurts. The rule makes its best trades after market sell-offs, and the gate skips exactly those weeks (27% of weeks with names).
 
 | Book | CAGR | Vol | Sharpe | MaxDD | Beta | Alpha (t) | Sharpe 2018-22 → 2022-26 |
 |---|---|---|---|---|---|---|---|
-| Always | 19.1% | 23.9% | 0.74 | -30.4% | 1.00 | 4.5% (0.9) | 0.58 → 0.97 |
-| SPY > SMA100 | 8.7% | 13.0% | 0.50 | -21.0% | 0.38 | 1.6% (0.4) | 0.82 → 0.15 |
-| SPY > SMA100, also sell when SPY closes below | 7.5% | 10.7% | 0.48 | -14.4% | 0.18 | 2.8% (0.8) | 0.62 → 0.33 |
-| Only weeks with SPY < SMA100 | 12.8% | 16.8% | 0.64 | -26.1% | 0.61 | 2.8% (0.7) | 0.21 → 1.32 |
+| Always | 19.4% | 23.9% | 0.75 | -30.4% | 1.00 | 5.0% (1.0) | 0.58 → 1.01 |
+| SPY > SMA100 | 9.0% | 12.9% | 0.53 | -21.0% | 0.37 | 2.0% (0.5) | 0.82 → 0.21 |
+| SPY > SMA100, also sell when SPY closes below | 7.8% | 10.7% | 0.51 | -14.4% | 0.18 | 3.2% (0.9) | 0.62 → 0.40 |
+| Only weeks with SPY < SMA100 | 12.8% | 16.8% | 0.64 | -26.1% | 0.61 | 2.9% (0.7) | 0.21 → 1.31 |
 
-Gating with SMA 50 / 150 / 200 gives 8.9-10.5% at Sharpe 0.51-0.60. Random top-100 names lose the same way under the gate (11.0% → 5.8%). The gate cuts market exposure in the weeks that pay best.
+Gating with SMA 50 / 150 / 200 gives 9.2-10.9% at Sharpe 0.53-0.62. Random top-100 names lose the same way under the gate (10.7% → 5.6%). The gate cuts market exposure in the weeks that pay best.
 
-*2. The DispersionForRetail no-sector DefensiveBook as the hedge* (`defensive_sleeve.py` rebuilds it from that repo's committed daily leg P&L and matches its published 9.8% / 10.6% / 0.93 / -19.2%; output/defensive_nosector_daily.csv). The book is the correlation-gated SPY option book 3.75x, TLT 200-day trend 38% and the TLT straddle 75%. Correlation with C is -0.12 daily and -0.08 monthly.
+*2. The dispersion sleeve of DispersionForRetail's DefensiveBook as the hedge.* This is the correlation-gated option book alone at its in-book 3.75x, with no TLT and no sector ETFs:
+- short SPY 25-delta puts against long single-name puts when implied correlation is high;
+- short SPY 30-delta calls against long single-name calls when correlation and VIX are low;
+- event straddles always.
+
+`dispersion_sleeve.py` rebuilds it from that repo's daily leg P&L and matches its page exactly (6.72% / 9.63% / 0.722 / -22.56%, 2007-2026); output/dispersion_sleeve_daily.csv. Correlation with C is -0.07 daily and -0.12 monthly.
 
 | Book | CAGR | Vol | Sharpe | MaxDD | Beta | Alpha (t) |
 |---|---|---|---|---|---|---|
-| Defensive sleeve alone (k=1) | 11.3% | 11.8% | 0.75 | -15.1% | -0.06 | 9.5% (2.3) |
-| 50% C / 50% defensive, rebalanced monthly | 15.9% | 12.5% | 1.03 | -18.6% | 0.46 | 6.9% (2.2) |
-| 70% C / 30% defensive | 17.4% | 16.5% | 0.89 | -21.6% | 0.67 | 5.9% (1.6) |
-| C 100% + defensive stacked at k=1 | 29.5% | 25.4% | 1.04 | -33.9% | 0.95 | 14.0% (2.3) |
-| C 100% + defensive stacked at k=0.5 | 24.4% | 23.9% | 0.92 | -30.1% | 0.97 | 9.2% (1.8) |
-| SPY | 15.0% | 19.1% | 0.69 | -33.7% | 1.00 | 0 |
+| Dispersion sleeve alone | 9.2% | 10.3% | 0.65 | -16.6% | -0.02 | 6.9% (1.9) |
+| 70% C / 30% sleeve, rebalanced monthly | 16.9% | 16.6% | 0.87 | -22.7% | 0.68 | 5.5% (1.5) |
+| 50% C / 50% sleeve | 15.0% | 12.5% | 0.97 | -17.7% | 0.48 | 5.9% (2.0) |
+| 30% C / 70% sleeve | 12.8% | 9.7% | 1.01 | -13.9% | 0.28 | 6.3% (2.2) |
+| 50% C fixed 1/10 / 50% sleeve | 13.1% | 10.5% | 0.97 | -15.7% | 0.37 | 5.4% (2.0) |
+| C 100% + sleeve stacked at 3.75x | 27.2% | 25.4% | 0.97 | -34.0% | 0.98 | 11.8% (2.0) |
+| SPY | 14.8% | 19.0% | 0.68 | -33.7% | 1.00 | 0 |
 
-The sleeve diversifies C but does not hedge fast crashes. Over Covid (Feb 19 - Mar 23 2020) the sleeve made +0.6% while C lost 30%. In the 2025 tariff drop it lost 2.3% while C lost 15%. It helped in slow declines: Q4 2018 +4.8%, 2022 +5.2%. Stacked, the combined book's worst drawdown is deeper than C's alone. The 50/50 capital split has the best risk-adjusted result. Caveats:
-- The sleeve's own numbers come from a long search, and its README expects about two-thirds of them live.
-- It needs options and /ZB futures on a portfolio-margin account (about $150k+). A CFD broker cannot hold it.
+The sleeve diversifies C but is not a crash hedge:
+
+| Window | Sleeve | C |
+|---|---|---|
+| Covid (Feb 19 - Mar 23 2020) | -1.8% | -30% |
+| 2025 tariffs | -2.3% | -15% |
+| Q4 2018 | +4.2% | |
+| 2022 | +7.7% | |
+
+Its own worst drawdown in the window (-16.4%, Jan 2019 to Mar 26 2020) bottoms on the same days as C's. Stacked on top of C it raises the return but deepens the drawdown. Caveats:
+- The sleeve's numbers come from a long search, and its README expects about two-thirds of them live.
+- It needs single-name and index options on a portfolio-margin account (about $150k+). A CFD broker cannot hold it; under Reg-T only about a quarter of the size fits.
 
 
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
