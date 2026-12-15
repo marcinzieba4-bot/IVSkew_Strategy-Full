@@ -33,7 +33,10 @@ DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
 LOW_SKEW, HIGH_SKEW = 4.0, 5.0      # VolVue iv_skew_90 is in vol points: 4.0 == 0.04
 MOM_LB, SMA_LB, HIGH_LB = 20, 50, 60
 PULLBACK, NEAR_HIGH = -0.08, -0.03
-REBAL = 15                           # 3 weeks
+REBAL = 15                           # 3 weeks: grid of the G1-G4 research study in this file
+# The traded book (pnl_daily.py, site): a new G1+G3 basket every STEP trading days, each held
+# HOLD trading days, so HOLD // STEP baskets overlap (weekly tranches, 6-week hold).
+HOLD, STEP = 30, 5
 COST = 0.0010                        # 10 bp per side
 START = "2018-06-01"
 

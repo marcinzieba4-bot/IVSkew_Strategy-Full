@@ -9,7 +9,11 @@ This project backtests 3-week sector baskets built from VolVue 90-day IV skew (`
 | G3 | Long | skew ≥ 5, ≥ 8% below 60d high (pullback advanced) | deepest drawdown |
 | G4 | Short | skew ≥ 5, 20d return > 0, within 3% of 60d high | highest skew |
 
-A position is entered at the close after the signal and held for 15 trading days, with 10 bp cost per side.
+A position is entered at the close after the signal, with 10 bp cost per side. `backtest.py` studies the four groups on a 15-day grid.
+
+**Traded book (since 2026-12-15).** A new basket of the G1+G3 longs starts every 5 trading days and is held 30 (`backtest.HOLD, STEP`), so six baskets overlap, each with 1/6 of capital (18 slots of 1/108). Each long is hedged with an equal-dollar short in its sector ETF. Holdings that leave and enter on the same close are netted. This replaced the single 3-week basket because results on one 15-day calendar depended on the start date (Sharpe 0.43 to 1.08 across the 15 possible calendars). Weekly 6-week baskets give 1.04 to 1.18 across the 5 weekly calendars (`stagger_test.py`, `timing_test.py`).
+
+Weekly routine: run `python alphaquery_today.py` the morning after a tranche day. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
 
 ```bash
 # VolVue API lapsed? rebuild data/ from the S3 archive (AWS_Key / AWS_PASS env vars):

@@ -7,7 +7,8 @@ What it does (idempotent: a second run does not duplicate anything):
   1. uploads Strategies/LongShortIVSkew/index.html and .../signals/index.html (from site_ivskew.py)
   2. strategies/index.html: activates the existing "Long/Short IV Skew - Coming Soon" tab button and
      overview card, and registers _CONTENT["longshort-ivskew"] (iframe to the tear sheet), the same
-     way the other strategies are wired
+     way the other strategies are wired; on later runs refreshes the card's CAGR / Sharpe / max DD
+     and the tab's one-line description
   3. index.html (Strategy Desk): adds a fifth card linking to the signals article, in BOTH the
      server HTML and the React (RSC) payload so hydration keeps it; "Four" -> "Five" strategies
   4. data/strategy_desk.json: sets the "longshort-ivskew" signal line (other entries untouched)
@@ -29,6 +30,9 @@ BUCKET, ROOT, DIST = "s3bucketmz", "veerock-site/static/", "E15IJW4438D21G"
 ID = "longshort-ivskew"
 TEAR, SIGNALS = "/Strategies/LongShortIVSkew/", "/Strategies/LongShortIVSkew/signals/"
 CARD_SUB = "US sector equities vs sector ETFs"
+OLD_BLURB = "up to 18 long names across nine SPDR sectors, each paired with a short in its sector ETF."
+NEW_BLURB = ("a new basket of up to 18 long names across nine SPDR sectors every week, each held six weeks "
+             "and paired with a short in its sector ETF.")
 
 
 def session():
@@ -73,13 +77,31 @@ def patch_strategies(html, stats):
                f'_CONTENT["{ID}"] = \'<div class="mb-10"><div class="flex items-center gap-2 mb-4"><span class="w-6 h-px bg-vr-gold"></span>'
                '<span class="text-vr-gold text-xs font-semibold tracking-widest uppercase">TradFI Strategy</span></div>'
                '<h1 class="font-serif text-4xl md:text-5xl font-bold text-vr-text mb-4">Long/Short IV Skew</h1>'
-               '<p class="text-vr-muted text-lg max-w-2xl leading-relaxed">Sector-neutral US equities driven by options-market skew: up to 18 long names '
-               'across nine SPDR sectors, each paired with a short in its sector ETF. '
+               f'<p class="text-vr-muted text-lg max-w-2xl leading-relaxed">Sector-neutral US equities driven by options-market skew: {NEW_BLURB} '
                f'<a href="{SIGNALS}" class="text-vr-gold">Current signals &#8594;</a></p></div>'
                f'<iframe src="{TEAR}index.html" title="Long/Short IV Skew Tearsheet" style="width:100%;height:1400px;border:1px solid #e5e5ee;'
                'border-radius:12px;background:#ffffff" onload="try{var d=this.contentWindow.document;this.style.height=(d.documentElement.scrollHeight+32)+&#39;px&#39;}catch(e){}"></iframe>\';')
     html = html[:j] + content + html[j:]
     return html, True
+
+
+def refresh_strategies(html, stats):
+    """Keep the activated card's backtest figures and the tab blurb current (idempotent)."""
+    before = html
+    html = html.replace(OLD_BLURB, NEW_BLURB)
+    k = html.find(f"onclick=\"loadStrategy('{ID}',document")
+    assert k > 0, "IV Skew overview card not found"
+    a = html.rfind('<div class="card-hover', 0, k)
+    b = _match_div(html, a)
+    sign = lambda x: ("+" if x >= 0 else "&#8722;") + f"{abs(x) * 100:.1f}%"  # noqa: E731
+    card = html[a:b]
+    for label, val in (("CAGR \\(backtest\\)", sign(stats["cagr"])), ("Sharpe", f"{stats['sharpe']:.2f}"),
+                       ("Max Drawdown", sign(stats["maxdd"]))):
+        card, n = re.subn(r'(font-bold text-vr-(?:gold|text)">)[^<]*(</div><div class="text-vr-faint text-xs">' + label + ')',
+                          lambda m, v=val: m.group(1) + v + m.group(2), card)
+        assert n == 1, f"card figure {label} not found"
+    html = html[:a] + card + html[b:]
+    return html, html != before
 
 
 # ---------------------------------------------------------------- index.html (Strategy Desk)
@@ -125,15 +147,17 @@ def _retarget(card, note, rsc):
 
 
 def _fmt(x):
+    if round(abs(x) * 100, 1) == 0:
+        return "0.0%"
     return ("+" if x >= 0 else "−") + f"{abs(x) * 100:.1f}%"
 
 
 def _perf_block(card):
-    """Bottom of the IV Skew card: two lines, since trade initiation and year to date.
+    """Bottom of the IV Skew card: the two labelled lines in desk_card.json (month and year to date).
     Keeps the sd-pfval/sd-pfdelta/sd-pfnote ids so strategy-desk.js still fills the signal line."""
-    tone = lambda x: "text-vr-green" if x >= 0 else "text-vr-red"  # noqa: E731
-    lines = [(f"sd-pfnote-{ID}", f"Since trade initiation · {card['entry']}", f"sd-pfval-{ID}", card["since"], "mb-1"),
-             (None, f"Year to date · {card['year']}", f"sd-pfdelta-{ID}", card["ytd"], "")]
+    tone = lambda x: "text-vr-green" if round(x * 100, 1) >= 0 else "text-vr-red"  # noqa: E731
+    (l1, v1), (l2, v2) = card["lines"]
+    lines = [(f"sd-pfnote-{ID}", l1, f"sd-pfval-{ID}", v1, "mb-1"), (None, l2, f"sd-pfdelta-{ID}", v2, "")]
     html = '<div class="border-t border-vr-border pt-3 mt-auto">'
     rsc_children = []
     for lid, label, vid, val, mb in lines:
@@ -201,7 +225,8 @@ def main():
     for k in ("Strategies/LongShortIVSkew/index.html", "Strategies/LongShortIVSkew/signals/index.html"):
         changes[k] = (open(os.path.join(SITE, k)).read(), "text/html")
     st, ch = patch_strategies(get("strategies/index.html"), stats)
-    if ch:
+    st, ch2 = refresh_strategies(st, stats)
+    if ch or ch2:
         changes["strategies/index.html"] = (st, "text/html")
     card = json.load(open(os.path.join(SITE, "desk_card.json")))
     home, ch = patch_home(get("index.html"), note, card)

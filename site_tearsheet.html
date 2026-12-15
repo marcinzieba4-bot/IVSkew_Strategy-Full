@@ -53,10 +53,10 @@
     <a class="back" href="/strategies/">&larr; All strategies</a>
     <h1>Long/Short IV Skew</h1>
     <p>A sector-neutral US equity strategy that reads the options market. Each stock's implied-volatility skew shows how much investors are paying for downside protection compared with upside exposure. Combined with price behaviour, it separates trends the options market is confirming from sell-offs where fear already looks priced in.</p>
-    <p>The book holds up to one long per sector in each of two sleeves (at most 18 names across nine SPDR sectors). Each long is paired with a short in its own sector ETF, so returns come from stock selection rather than from market or sector direction. Baskets are rebuilt on a fixed schedule of roughly three weeks.</p>
+    <p>Every week the model forms a basket of up to one long per sector in each of two sleeves (at most 18 names across nine SPDR sectors) and holds it for six weeks, so the book is six overlapping baskets. Each long is paired with a short in its own sector ETF, so returns come from stock selection rather than from market or sector direction. Spreading entries over six weekly baskets keeps results from depending on any one rebalance date.</p>
     <div class="meta" id="meta"></div>
     <div class="tiles" id="tiles"></div>
-    <a class="cta" href="/Strategies/LongShortIVSkew/signals/">Current signals and live basket &rarr;</a>
+    <a class="cta" href="/Strategies/LongShortIVSkew/signals/">Current signals and live book &rarr;</a>
   </header>
 
   <section>
@@ -91,8 +91,8 @@
       <li><b>Universe:</b> the 20 largest holdings of nine SPDR sector ETFs (XLK, XLY, XLV, XLI, XLC, XLB, XLE, XLP, XLU).</li>
       <li><b>Two long sleeves:</b> <i>Momentum</i>, trending names whose options pricing confirms the move; and <i>Reversal</i>, names after a sell-off where options pricing suggests fear has peaked.</li>
       <li><b>Hedge:</b> each long is paired with an equal-dollar short in its sector ETF. Net exposure is close to zero and the book's beta to SPY has been about 0.1.</li>
-      <li><b>Sizing:</b> each of the 18 slots gets 1/18 of capital. A slot with no qualifying name stays in cash.</li>
-      <li><b>Schedule:</b> signals are taken at the close and executed at the next close. The basket is held to the next scheduled rebalance.</li>
+      <li><b>Sizing:</b> each weekly basket gets a sixth of capital, split into 18 equal slots. A slot with no qualifying name stays in cash.</li>
+      <li><b>Schedule:</b> signals are taken at the close and executed at the next close. A new basket starts every five trading days and is held 30 trading days (about six weeks); the basket leaving and the one entering are traded together, so a stock held by both is not traded twice.</li>
       <li><b>What we tested and dropped:</b> shorting single stocks on the opposite skew signals lost money in every form tried, with stock or with puts. The short side is left to sector ETFs.</li>
     </ul>
   </section>

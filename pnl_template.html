@@ -35,9 +35,9 @@ td.yr{font-weight:600;border-left:1px solid var(--line)}
 </style>
 <main>
   <header class="sec">
-    <span class="eyebrow">IV-skew sector book · 3-week baskets · marked daily · <span id="span"></span></span>
+    <span class="eyebrow">IV-skew sector book · weekly baskets held 6 weeks · marked daily · <span id="span"></span></span>
     <h1>P&amp;L and monthly returns</h1>
-    <p>The same picks as the backtest: up to 18 long slots (G1 + G3, one per sector), each 1/18 of capital, rebuilt every 15 trading days. Positions are marked to market every day, costs are charged at entry and exit, and idle capital earns T-bills. The basket still open is marked to the last close. Skew is from the VolVue archive, with 23 Oct – 4 Dec 2026 filled from AlphaQuery.</p>
+    <p>The same picks as the backtest (G1 + G3, one per sector and group). A new basket starts every 5 trading days and is held 30, so six baskets overlap, each with 1/6 of capital in 18 slots. Positions are marked to market every day, trades of a stock leaving and entering on the same close are netted, costs are charged on what is traded, and idle capital earns T-bills. Open baskets are marked to the last close. Skew is from the VolVue archive, filled from AlphaQuery after 22 Oct 2026.</p>
   </header>
   <div class="tabs" id="tabs" role="tablist"></div>
   <section class="tiles" id="tiles"></section>

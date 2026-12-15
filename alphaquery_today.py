@@ -8,6 +8,11 @@ Prices come from Yahoo. Requests are spaced out politely.
 
 Only the CURRENT value is read, so this produces today's picks; it cannot extend
 the skew history used by the backtest.
+
+The book adds a new basket (tranche) every backtest.STEP trading days and holds each
+backtest.HOLD days. The script says whether the signal date is a tranche day (if not, when the
+next one is) and, from output/tranches.csv (written by pnl_daily.py), which basket leaves at the
+same close the new one is bought: output/todays_exits.csv.
 """
 import os
 import re
@@ -15,6 +20,7 @@ import sys
 import time
 
 import pandas as pd
+import numpy as np
 import requests
 
 import backtest as bt
@@ -74,12 +80,30 @@ def main():
             skew.at[d, r.ticker] = r.iv_skew_90
     f = bt.features(px, skew)
     picks = bt.pick(f, d)
+    from pnl_daily import HOLIDAYS
+    cbd = pd.offsets.CustomBusinessDay(holidays=HOLIDAYS)
+    start = int(np.searchsorted(px.index, pd.Timestamp(bt.START)))
+    k = (px.index.get_loc(d) - start) % bt.STEP
+    entry = (d + cbd).date()
+    if k:
+        print(f"NOTE: {asof} is not a tranche day; the next signal is {(d + (bt.STEP - k) * cbd).date()} "
+              f"(list below is for reference only)")
+    else:
+        print(f"{asof} is a tranche day: buy this basket at the {entry} close, hold {bt.HOLD} trading days")
+        tp = os.path.join(bt.OUT, "tranches.csv")
+        if os.path.exists(tp):
+            tr = pd.read_csv(tp, parse_dates=["entry", "exit"])
+            ex = tr[(tr.exit == pd.Timestamp(entry)) & (tr.ticker.fillna("") != "")]
+            ex[["entry", "exit", "group", "sector", "hedge", "ticker"]].to_csv(
+                os.path.join(bt.OUT, "todays_exits.csv"), index=False)
+            print(f"leaving at the same close (basket entered {ex.entry.min().date() if len(ex) else '?'}):",
+                  sorted(ex.ticker), "" if len(ex) else "- none found: rerun pnl_daily.py with current data")
     out = []
     for sec, gp in picks.items():
         for g in ("G1", "G3", "G2", "G4"):
             if g in gp:
                 t, st = gp[g]
-                out.append({"signal_date": asof, "group": g,
+                out.append({"signal_date": asof, "entry_date": str(entry) if not k else None, "group": g,
                             "side": "long" if g in ("G1", "G3") else "short (reference only)",
                             "sector": sec, "ticker": t, "close": round(px.at[d, t], 2), "skew90": st["skew"],
                             "mom20": round(st["mom"], 4), "dd60": round(st["dd"], 4)})

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Long/Short IV Skew: Current Signals — ZembiHF</title>
-<meta name="description" content="Current Long/Short IV Skew basket: positions, performance since entry, month-to-date and year-to-date.">
+<meta name="description" content="Current Long/Short IV Skew book: open weekly baskets, positions, month-to-date and year-to-date performance.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Serif:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   :root { color-scheme: light; --ink:#0b0b0b; --muted:#52514e; --faint:#898781; --line:#e1e0d9; --soft:#f4f4f1; --a:#2a78d6; --pos:#1a7f52; --neg:#b4432b; --gold:#a27b2c; }
@@ -45,52 +45,55 @@
   <div class="strip" id="strip"></div>
   <p id="lede"></p>
 
-  <h2>Current basket</h2>
+  <h2>Current book</h2>
   <div class="tbl"><table id="pos"></table></div>
   <div class="cap" id="poscap"></div>
 
-  <h2>Recent baskets</h2>
+  <h2>Recently closed baskets</h2>
   <div class="tbl"><table id="hist"></table></div>
-  <div class="cap">Return of the whole long/short book over each basket's holding period, after costs.</div>
+  <div class="cap">Each row is one weekly basket over its six-week holding period: the return on the capital given to that basket, after costs, with idle cash in T-bills.</div>
 
   <div class="more">The full track record, risk statistics and monthly returns are in the <a href="/Strategies/LongShortIVSkew/">Long/Short IV Skew tear sheet</a>.</div>
 
-  <div class="fine"><b>Important.</b> This is a model portfolio. Positions and returns are simulated from end-of-day prices with assumed costs (10 bp per side on stocks, 2 bp on ETFs). They are not a record of live trading. Results before this basket come from a backtest that starts in June 2018 and uses today's index constituents. Nothing here is investment advice or a recommendation to buy or sell any security.</div>
+  <div class="fine"><b>Important.</b> This is a model portfolio. Positions and returns are simulated from end-of-day prices with assumed costs (10 bp per side on stocks, 2 bp on ETFs). They are not a record of live trading. Results before the current baskets come from a backtest that starts in June 2018 and uses today's index constituents. Nothing here is investment advice or a recommendation to buy or sell any security.</div>
 </article>
 <script>
 const D = __DATA__;
 const $ = id => document.getElementById(id);
-const pct = (x, d=1) => (x >= 0 ? '+' : '−') + Math.abs(x*100).toFixed(d) + '%';
+const pct = (x, d=1) => { if (x !== 0 && Math.abs(x*100) < 0.5 * 10 ** -d) d += 1; return (x >= 0 ? '+' : '−') + Math.abs(x*100).toFixed(d) + '%'; };
 const cls = x => x >= 0 ? 'pos' : 'neg';
 const day = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' });
 const P = D.perf, pos = D.positions;
 const nM = pos.filter(p => p.sleeve === 'Momentum').length, nR = pos.length - nM;
-$('h1').textContent = `Current signals: ${pos.length} long positions, rebalanced ${day(D.entry_date)}`;
-$('byline').textContent = `Updated at the ${day(D.asof)} close · basket opened ${day(D.entry_date)} · next scheduled rebalance around ${day(D.next_rebalance)}`;
+const wk = Math.round(D.hold / D.step);
+$('h1').textContent = `Current signals: ${pos.length} long positions in ${D.baskets} weekly baskets`;
+$('byline').textContent = `Updated at the ${day(D.asof)} close · latest basket opened ${day(D.entry_date)} · next basket around ${day(D.next_rebalance)}`;
 $('strip').innerHTML = [
-  ['This basket', pct(P.basket), 'since ' + day(D.entry_date)],
+  ['Since last rebalance', pct(P.basket), 'since ' + day(D.entry_date)],
   ['Month to date', pct(P.mtd), D.asof.slice(0,7)],
   ['Year to date', pct(P.ytd), D.asof.slice(0,4)],
   ['Last 12 months', pct(P.l12m), 'rolling'],
   ['Since inception', pct(P.inception, 0), 'since ' + day(D.inception)],
 ].map(([k, v, s]) => `<div><span>${k}</span><b class="${cls(parseFloat(v.replace('−','-')))}">${v}</b><small>${s}</small></div>`).join('');
 const best = pos.slice().sort((a,b) => b.rel - a.rel), up = pos.filter(p => p.rel > 0).length;
-const empty = 18 - pos.length;
-$('lede').innerHTML = `The model holds <b>${pos.length} stocks</b>: ${nM} in the Momentum sleeve and ${nR} in the Reversal sleeve. Each is paired with a short in its own sector ETF.${empty ? ` ${empty} of the 18 slots had no qualifying stock this time and sit in cash.` : ''} ` +
-  `Since the basket opened on ${day(D.entry_date)} the book is <b class="${cls(P.basket)}">${pct(P.basket, 2)}</b>. ` +
+const invested = pos.reduce((a, p) => a + p.weight, 0);
+$('lede').innerHTML = `A new basket of up to 18 longs is added every week and held for ${wk} weeks, so the book is ${D.baskets} overlapping baskets, each with a sixth of the capital. ` +
+  `Together they hold <b>${pos.length} stocks</b>: ${nM} in the Momentum sleeve and ${nR} in the Reversal sleeve, about ${Math.round(invested * 100)}% of capital long, each paired with an equal short in its own sector ETF. ` +
+  `Added at the last rebalance: ${D.added.join(', ')}. Leaving at the next: ${D.leaving.join(', ')} (a stock stays if a newer basket still holds it). ` +
+  `Since the last rebalance on ${day(D.entry_date)} the book is <b class="${cls(P.basket)}">${pct(P.basket, 2)}</b>. ` +
   `${up} of ${pos.length} positions are ahead of their sector ETF, led by ${best[0].ticker} (${pct(best[0].rel)}) and ${best[1].ticker} (${pct(best[1].rel)}). ${best[best.length-1].ticker} is the weakest (${pct(best[best.length-1].rel)}). ` +
   `Year to date the strategy is ${pct(P.ytd)}. Because every long is hedged with its sector ETF, these returns come from stock selection, not from the direction of the market.`;
-let rows = '<tr><th>Ticker</th><th>Sector</th><th>Entry</th><th>Last</th><th>Return</th><th>Sector ETF</th><th>vs sector</th></tr>';
+let rows = '<tr><th>Ticker</th><th>Sector</th><th>Weight</th><th>Baskets</th><th>Return</th><th>Sector ETF</th><th>vs sector</th></tr>';
 ['Reversal','Momentum'].forEach(sl => {
-  const g = pos.filter(p => p.sleeve === sl).sort((a,b) => b.rel - a.rel);
+  const g = pos.filter(p => p.sleeve === sl).sort((a,b) => b.weight - a.weight || b.rel - a.rel);
   if (!g.length) return;
   rows += `<tr class="grp"><td colspan="7">${sl} sleeve · ${g.length} long${g.length>1?'s':''}</td></tr>`;
-  rows += g.map(p => `<tr><td class="t">${p.ticker}</td><td class="s">${p.sector_name} <span style="color:var(--faint)">· short ${p.sector}</span></td><td>${p.entry_px.toFixed(2)}</td><td>${p.last_px.toFixed(2)}</td><td class="${cls(p.ret)}">${pct(p.ret)}</td><td class="${cls(p.sector_ret)}">${pct(p.sector_ret)}</td><td class="${cls(p.rel)}"><b>${pct(p.rel)}</b></td></tr>`).join('');
+  rows += g.map(p => `<tr><td class="t">${p.ticker}</td><td class="s">${p.sector_name} <span style="color:var(--faint)">· short ${p.sector}</span></td><td>${(p.weight*100).toFixed(1)}%</td><td>${p.baskets} of ${D.baskets}</td><td class="${cls(p.ret)}">${pct(p.ret)}</td><td class="${cls(p.sector_ret)}">${pct(p.sector_ret)}</td><td class="${cls(p.rel)}"><b>${pct(p.rel)}</b></td></tr>`).join('');
 });
 $('pos').innerHTML = rows;
-$('poscap').textContent = `All positions entered at the ${day(D.entry_date)} close. "Last" is the ${day(D.asof)} close. "vs sector" is the stock's return minus its sector ETF's, i.e. the long/short pair's return before costs.`;
-$('hist').innerHTML = '<tr><th>Opened</th><th>Closed</th><th>Book return</th></tr>' +
-  D.history.map(h => `<tr><td>${day(h.entry)}</td><td>${day(h.exit)}</td><td class="${cls(h.ret)}">${pct(h.ret, 2)}</td></tr>`).join('');
+$('poscap').textContent = `Positions from the ${D.baskets} open baskets, combined by stock. "Weight" is the long's share of capital at the ${day(D.asof)} close; "Baskets" is how many open baskets hold it; returns run from each basket's entry close and are weighted across those baskets. "vs sector" is the stock's return minus its sector ETF's, i.e. the long/short pair's return before costs.`;
+$('hist').innerHTML = '<tr><th>Opened</th><th>Closed</th><th>Longs</th><th>Basket return</th></tr>' +
+  D.history.map(h => `<tr><td>${day(h.entry)}</td><td>${day(h.exit)}</td><td>${h.n}</td><td class="${cls(h.ret)}">${pct(h.ret, 2)}</td></tr>`).join('');
 </script>
 </body>
 </html>

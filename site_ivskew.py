@@ -2,7 +2,7 @@
 
 Outputs (under output/site/, mirroring the site root):
   Strategies/LongShortIVSkew/index.html          tear sheet: returns, risk, P&L, monthly table
-  Strategies/LongShortIVSkew/signals/index.html  article: current basket, since-entry, YTD
+  Strategies/LongShortIVSkew/signals/index.html  article: current book (open weekly baskets), MTD, YTD
   desk_entry.json                                feed entry for /data/strategy_desk.json
 Run pnl_daily.py first (uses output/pnl.json and output/pnl_daily.csv).
 """
@@ -21,8 +21,7 @@ SECTOR_NAMES = {"XLK": "Technology", "XLY": "Consumer Discr.", "XLV": "Health Ca
                 "XLC": "Communication", "XLB": "Materials", "XLE": "Energy", "XLP": "Consumer Staples",
                 "XLU": "Utilities"}
 SLEEVE = {"G1": "Momentum", "G3": "Reversal"}
-# NYSE full-day closures used to project the next rebalance date
-HOLIDAYS = ["2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15"]
+from pnl_daily import HOLIDAYS  # noqa: E402  NYSE closures, to project the next entry date
 
 
 def risk_stats(r, cash, spy):
@@ -47,28 +46,37 @@ def risk_stats(r, cash, spy):
             "Correlation to SPY": np.corrcoef(r, spy)[0, 1], "Total return": nav.iloc[-1] - 1}
 
 
-def current_basket():
-    px, skew = bt.load()
-    f = bt.features(px, skew)
-    dates = px.index[px.index >= bt.START]
-    baskets = []
-    for i in range(0, len(dates) - 1, bt.REBAL):
-        baskets.append((dates[i], dates[i + 1], dates[min(i + 1 + bt.REBAL, len(dates) - 1)], i + 1 + bt.REBAL < len(dates)))
-    d, e, last, _ = baskets[-1]
-    picks = bt.pick(f, d)
+def current_book(px):
+    """Open tranches at the last close, aggregated by ticker (book A: each long vs its sector ETF)."""
+    tr = pd.read_csv(os.path.join(HERE, "output", "tranches.csv"), parse_dates=["signal", "entry", "exit"])
+    last = px.index[-1]
+    P = json.load(open(os.path.join(HERE, "output", "pnl.json")))
+    nav = pd.Series(P["nav"]["A"], index=pd.to_datetime(P["dates"]))
+    m = bt.HOLD // bt.STEP
+    open_ = tr[(tr.entry <= last) & (tr.exit > last) & (tr.ticker.fillna("") != "")].copy()
+    open_["usd"] = [nav.loc[e] / (18 * m) for e in open_.entry]            # $ per slot at entry (NAV 1 at start)
+    open_["val"] = open_.usd * [px.at[last, t] / p for t, p in zip(open_.ticker, open_.entry_px)]
+    open_["hval"] = open_.usd * [px.at[last, h] / p for h, p in zip(open_.hedge, open_.hedge_entry_px)]
     rows = []
-    for sec, gp in picks.items():
-        for g in ("G3", "G1"):
-            if g in gp:
-                t = gp[g][0]
-                r = px.at[last, t] / px.at[e, t] - 1
-                rs = px.at[last, sec] / px.at[e, sec] - 1
-                rows.append({"ticker": t, "sector": sec, "sector_name": SECTOR_NAMES[sec], "sleeve": SLEEVE[g],
-                             "entry_px": round(float(px.at[e, t]), 2), "last_px": round(float(px.at[last, t]), 2),
-                             "ret": float(r), "sector_ret": float(rs), "rel": float(r - rs)})
+    for t, g in open_.groupby("ticker"):
+        g = g.sort_values("entry")
+        rows.append({"ticker": t, "sector": g.sector.iloc[-1], "sector_name": SECTOR_NAMES[g.sector.iloc[-1]],
+                     "sleeve": SLEEVE[g.group.iloc[-1]], "baskets": len(g), "first_entry": str(g.entry.iloc[0].date()),
+                     "last_entry": str(g.entry.iloc[-1].date()), "weight": float(g.val.sum() / nav.loc[last]),
+                     "entry_px": round(float((g.usd.sum()) / (g.usd / g.entry_px).sum()), 2),
+                     "last_px": round(float(px.at[last, t]), 2),
+                     "ret": float(g.val.sum() / g.usd.sum() - 1), "sector_ret": float(g.hval.sum() / g.usd.sum() - 1),
+                     "rel": float((g.val.sum() - g.hval.sum()) / g.usd.sum())})
+    entries = sorted(open_.entry.unique())
+    newest, oldest = pd.Timestamp(entries[-1]), pd.Timestamp(entries[0])
+    added = sorted(open_[open_.entry == newest].ticker)
+    leaving = sorted(open_[open_.entry == oldest].ticker)
     cbd = pd.offsets.CustomBusinessDay(holidays=HOLIDAYS)
-    next_rebal = (e + bt.REBAL * cbd).date()
-    return rows, baskets, d, e, last, next_rebal, px
+    next_entry = (tr.signal.max() + (bt.STEP + 1) * cbd).date()    # the signal after the last formed one, +1 day
+    done = tr[tr.closed].drop_duplicates("signal").sort_values("entry")
+    hist = [{"entry": str(r.entry.date()), "exit": str(r.exit.date()), "ret": float(r.tranche_ret),
+             "n": int((tr.signal == r.signal).sum())} for r in done.tail(8).itertuples()][::-1]
+    return rows, newest, last, next_entry, added, leaving, len(entries), hist, nav
 
 
 def main():
@@ -79,8 +87,8 @@ def main():
     cash = ((1 + rf.reindex(daily.index).ffill().bfill()) ** (1 / 252) - 1)
     risk = {k: risk_stats(daily[k], cash, daily["SPY"]) for k in ("A", "B", "SPY")}
 
-    rows, baskets, d, e, last, next_rebal, px = current_basket()
-    nav = pd.Series(P["nav"]["A"], index=pd.to_datetime(P["dates"]))
+    px, _ = bt.load()
+    rows, e, last, next_rebal, added, leaving, n_tr, hist, nav = current_book(px)
     spy_nav = pd.Series(P["nav"]["SPY"], index=nav.index)
     y0 = nav[nav.index < f"{last.year}-01-01"].iloc[-1]
     m0 = nav[nav.index < f"{last.year}-{last.month:02d}-01"].iloc[-1]
@@ -90,13 +98,10 @@ def main():
             "ytd_spy": spy_nav.loc[last] / spy_nav[spy_nav.index < f"{last.year}-01-01"].iloc[-1] - 1,
             "inception": nav.loc[last] - 1, "inception_spy": spy_nav.loc[last] - 1,
             "l12m": nav.loc[last] / nav[nav.index <= last - pd.DateOffset(years=1)].iloc[-1] - 1}
-    hist = []
-    for (sd, se, sx, done) in baskets[-7:-1]:
-        hist.append({"entry": str(se.date()), "exit": str(sx.date()), "ret": float(nav.loc[sx] / nav.loc[se] - 1),
-                     "spy": float(spy_nav.loc[sx] / spy_nav.loc[se] - 1)})
     data = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "asof": str(last.date()),
-            "signal_date": str(d.date()), "entry_date": str(e.date()), "next_rebalance": str(next_rebal),
-            "positions": rows, "perf": perf, "history": hist[::-1], "risk": risk,
+            "entry_date": str(e.date()), "next_rebalance": str(next_rebal), "baskets": n_tr,
+            "hold": bt.HOLD, "step": bt.STEP, "added": added, "leaving": leaving,
+            "positions": rows, "perf": perf, "history": hist, "risk": risk,
             "inception": P["start"], "pnl": P}
     blob = json.dumps(data, default=float).replace("NaN", "null").replace("</", "<\\/")
     for tpl, dest in (("site_tearsheet.html", ("Strategies", "LongShortIVSkew", "index.html")),
@@ -105,14 +110,15 @@ def main():
         open(os.path.join(OUT, *dest), "w").write(page)
     n_m = sum(r["sleeve"] == "Momentum" for r in rows)
     entry = {"status": "awaiting", "signal": {
-        "text": f"{len(rows)} longs vs sector ETFs · {n_m} momentum / {len(rows) - n_m} reversal",
+        "text": f"{len(rows)} longs in {n_tr} weekly baskets vs sector ETFs · {n_m} momentum / {len(rows) - n_m} reversal",
         "as_of": f"{last.date()}T21:00:00+00:00"}}
     json.dump(entry, open(os.path.join(OUT, "desk_entry.json"), "w"), indent=1)
     # the two headline lines on the home-page card (deploy_site.py writes them into the page)
-    json.dump({"entry": e.strftime("%d %b").lstrip("0"), "since": perf["basket"], "ytd": perf["ytd"],
-               "year": last.year}, open(os.path.join(OUT, "desk_card.json"), "w"), indent=1)
+    json.dump({"lines": [[f"Month to date · {last.strftime('%b')}", perf["mtd"]], [f"Year to date · {last.year}", perf["ytd"]]]},
+              open(os.path.join(OUT, "desk_card.json"), "w"), indent=1)
     print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in perf.items()}))
-    print("basket", d.date(), e.date(), "->", last.date(), "next", next_rebal, "| positions", len(rows))
+    print("book at", last.date(), "|", n_tr, "baskets, newest entered", e.date(), "| next entry", next_rebal,
+          "| positions", len(rows), "| added", added, "| leaving next", leaving)
     print(entry["signal"]["text"])
 
 
