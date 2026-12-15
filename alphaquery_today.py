@@ -14,7 +14,7 @@ backtest.HOLD days. The script says whether the signal date is a tranche day (if
 next one is) and, from output/tranches.csv (written by pnl_daily.py), which basket leaves at the
 same close the new one is bought: output/todays_exits.csv.
 
-  python alphaquery_today.py --check             # is the last close a tranche day? (one Yahoo call)
+  python alphaquery_today.py --check             # last close: TRANCHE DAY / ENTRY DAY / not (one Yahoo call)
   python alphaquery_today.py                     # full scan -> todays_list.csv
   python alphaquery_today.py --equity 90000 --lev 4 --record
         # also: CFD sizes for the new basket (1/(HOLD/STEP) of lev x equity, equity in PLN, printed
@@ -56,14 +56,15 @@ def read_skew(t):
 
 
 def tranche_check():
-    """(signal date, is tranche day, next signal date) from SPY's trading days."""
+    """(last close, k, next signal date) from SPY's trading days; k = closes since the last signal
+    day on the weekly grid (0: tranche day, 1: entry day, the basket was bought at this close)."""
     from pnl_daily import HOLIDAYS
     idx = fetch_yahoo("SPY").dropna().index
     start = int(np.searchsorted(idx, pd.Timestamp(bt.START)))
     d = idx[-1]
     k = (len(idx) - 1 - start) % bt.STEP
     cbd = pd.offsets.CustomBusinessDay(holidays=HOLIDAYS)
-    return d, k == 0, (d + (bt.STEP - k) * cbd) if k else d
+    return d, k, (d + (bt.STEP - k) * cbd) if k else d
 
 
 def sizes(res, equity, lev):
@@ -121,8 +122,13 @@ def main():
     ap.add_argument("--record", action="store_true")
     a = ap.parse_args()
     if a.check:
-        d, ok, nxt = tranche_check()
-        print(f"TRANCHE DAY {d.date()}" if ok else f"NOT A TRANCHE DAY: last close {d.date()}, next signal {nxt.date()}")
+        d, k, nxt = tranche_check()
+        if k == 0:
+            print(f"TRANCHE DAY {d.date()}")
+        elif k == 1:
+            print(f"ENTRY DAY {d.date()}: a new basket was bought at this close (refresh the site); next signal {nxt.date()}")
+        else:
+            print(f"NOT A TRANCHE DAY: last close {d.date()}, next signal {nxt.date()}")
         return
     rows = []
     for i, t in enumerate(ALL_TICKERS):
