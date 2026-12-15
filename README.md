@@ -13,6 +13,13 @@ A position is entered at the close after the signal, with 10 bp cost per side. `
 
 **Traded book (since 2026-12-15).** A new basket of the G1+G3 longs starts every 5 trading days and is held 30 (`backtest.HOLD, STEP`), so six baskets overlap, each with 1/6 of capital (18 slots of 1/108). Each long is hedged with an equal-dollar short in its sector ETF. Holdings that leave and enter on the same close are netted. This replaced the single 3-week basket because results on one 15-day calendar depended on the start date (Sharpe 0.43 to 1.08 across the 15 possible calendars). Weekly 6-week baskets give 1.04 to 1.18 across the 5 weekly calendars (`stagger_test.py`, `timing_test.py`).
 
+**Bias checks (`bias_test.py`, output/bias_test.json).** In the site's own model (funded, sector-ETF hedge):
+- The traded weekly calendar is the best of the 5 (Sharpe 1.35 vs a median of 1.28). Fixed entry weekdays give 1.17 (Fri) to 1.31 (Tue), the same spread as the calendars, so there is no weekday effect.
+- The skew/pullback thresholds are flat: 27 combinations give Sharpe 1.32 to 1.42.
+- Every year is positive.
+- The big bias is survivorship. The universe is today's top-20 holdings, and the top 5 names make up 38% of P&L. Without the 20 biggest 2018-26 winners, CAGR falls from 12.5% to 7.2% (Sharpe 0.74). It still beats every random book drawn from the same reduced universe (median 2.9%, Sharpe 0.07).
+- Read the backtest as an upper bound.
+
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
 
 ```bash
