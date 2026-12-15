@@ -20,6 +20,21 @@ A position is entered at the close after the signal, with 10 bp cost per side. `
 - The big bias is survivorship. The universe is today's top-20 holdings, and the top 5 names make up 38% of P&L. Without the 20 biggest 2018-26 winners, CAGR falls from 12.5% to 7.2% (Sharpe 0.74). It still beats every random book drawn from the same reduced universe (median 2.9%, Sharpe 0.07).
 - Read the backtest as an upper bound.
 
+**Point-in-time universes (`pit_universe.py`, `pit_test.py`, output/pit_test.json).** The universe is rebuilt every quarter from the funds' own SEC filings: N-PORT from 2019-09, HTML schedules for 2018-06 to 2019-06, tickers via OpenFIGI. It covers the 20 largest holdings of each sector SPDR at the time, and the 100 largest SPY holdings. Yahoo prices are checked against the quarter-end prices implied by N-PORT.
+
+Same engine and costs as the traded book, to 2026-10-22:
+
+| Book | CAGR | Sharpe | MaxDD |
+|---|---|---|---|
+| Sector book, today's lists | 13.1% | 1.43 | |
+| Sector book, the real top 20 at the time | 5.2% | 0.49 | -8.1% |
+| Random picks from the same universe | 1.0% | -0.64 | |
+
+- Applying the actual Sep-2026 holdings to all history gives 16.2%. Most of the backtest edge is survivorship.
+- By leg, point-in-time: G1 (momentum) 2.1%, Sharpe -0.05; G3 (pullbacks) 8.0%, Sharpe 0.58.
+- SPX top-100 at the time, hedged with SPY, N names per group: Sharpe 0.31 to 0.37 for N = 2 to 15. With today's top 100 it shows 19-22%.
+- 19 delisted names have no Yahoo prices (XLC 26% and XLE 16% of membership) and are left out. PARA's Yahoo series is another security and is excluded too.
+
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
 
 ```bash
