@@ -63,6 +63,20 @@ Settings are chosen on 2018-06..2022-06 and judged on 2022-07..2026-10.
 
 What holds in both halves: deeper pullbacks, ranking by deepest pullback, holds of 20-60 days, and the S&P top 100 with own-sector hedges. Stops change little; recovery + stop -10% mainly cuts drawdowns. Only 3-5 names qualify per weekly basket, so on average 26-46% of capital is invested.
 
+**Rule C without the hedge (`meanrev_nohedge.py`, output/meanrev_nohedge.json).** The same longs with no short. "Fixed" keeps 1/10 of a weekly basket per name (cash for the rest). "Full" splits each basket's money over the names found; no name qualifies in 18% of weeks. The random books buy random names from the same top 100, in the same weeks and the same numbers.
+
+| Book | CAGR | Vol | Sharpe | MaxDD | Beta | Alpha vs SPY (t) |
+|---|---|---|---|---|---|---|
+| Hedged C (own sector ETF) | 7.5% | 6.5% | 0.73 | -10.2% | 0.09 | 3.6% (1.7) |
+| Unhedged, fixed 1/10 | 15.9% | 19.3% | 0.72 | -26.7% | 0.77 | 4.1% (0.9) |
+| Unhedged, full basket | 19.4% | 23.9% | 0.75 | -30.4% | 1.00 | 5.0% (1.0) |
+| Unhedged, full, stop -20% | 19.2% | 21.5% | 0.80 | -26.3% | 0.85 | 6.2% (1.3) |
+| SPY buy & hold | 14.8% | 19.0% | 0.68 | -33.7% | 1.00 | 0 |
+| Random, fixed (median of 30) | 9.4% | 13.2% | 0.54 | -21.1% | 0.61 | -0.7% |
+| Random, full (median of 30) | 10.4% | 18.1% | 0.50 | -29.3% | 0.86 | -2.2% |
+
+The rule beat all 30 random books on CAGR and alpha. Without the hedge the stock-picking alpha stays about the same, 4-6% a year, but it now rides on market-sized swings, so the alpha's t-stat falls to about 1. The Sharpe is only a little above SPY's, and 2024 was -1% against SPY +25%. Rough CFD cost (5% a year on the long notional, no interest on account cash): full basket 1x 14.0% / -31%, 2x 22.9% / -55%. Long-only at 1x is cheaper in real shares than in CFDs.
+
 
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.
 

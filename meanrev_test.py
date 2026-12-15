@@ -88,22 +88,28 @@ def slots(uni):
     return 9 if uni.startswith("S") else 10
 
 
-def items(pk, sig, hold, rule, P, cols, DD, fc, n_slots):
-    """(entry, exit, stock col, hedge col, weight) for every position, exits moved up by the rule."""
+def items(pk, sig, hold, rule, P, cols, DD, fc, n_slots, full=False):
+    """(entry, exit, stock col, hedge col, weight) for every position, exits moved up by the rule.
+    A hedge of None means an unhedged long (hedge col -1). full=True splits each basket's 1/(hold/5)
+    of capital over the names found instead of a fixed 1/n_slots per name."""
     T = P.shape[0]
-    w = 1 / (n_slots * (hold // bt.STEP))
+    m = hold // bt.STEP
     stop = float(rule.split("stop")[1]) / 100 if "stop" in rule else None
     out = []
     for i in sig:
         e = i + 1
-        for t, h in pk.get(i, ()):
-            sc, hc = cols[t], cols[h] if np.isfinite(P[e, cols[h]]) else cols["SPY"]
+        lst = pk.get(i, ())
+        w = 1 / (m * len(lst)) if full and lst else 1 / (n_slots * m)
+        for t, h in lst:
+            sc = cols[t]
+            hc = -1 if h is None else (cols[h] if np.isfinite(P[e, cols[h]]) else cols["SPY"])
             x = e + hold
             end = min(x, T)
             if rule != "none" and end > e + 1:
                 cond = np.zeros(end - e - 1, bool)
                 if stop:
-                    cond |= (P[e + 1:end, sc] / P[e, sc] - P[e + 1:end, hc] / P[e, hc]) <= -stop
+                    hr = P[e + 1:end, hc] / P[e, hc] - 1 if hc >= 0 else 0.0
+                    cond |= (P[e + 1:end, sc] / P[e, sc] - 1 - hr) <= -stop
                 if "recover" in rule:
                     cond |= DD[e + 1:end, fc[t]] >= -0.01
                 if cond.any():
@@ -128,17 +134,20 @@ def run(P, its, dc, t0, rate):
         for k in leave.get(t, ()):
             sc, qs, hc, qh = held.pop(k)
             H[sc] -= qs
-            H[hc] += qh
             delta[sc] -= qs
-            delta[hc] += qh
+            if hc >= 0:
+                H[hc] += qh
+                delta[hc] += qh
         for k in enter.get(t, ()):
             _, _, sc, hc, w = its[k]
-            qs, qh = nav * w / P[t, sc], nav * w / P[t, hc]
+            qs = nav * w / P[t, sc]
+            qh = nav * w / P[t, hc] if hc >= 0 else 0.0
             H[sc] += qs
-            H[hc] -= qh
-            held[k] = (sc, qs, hc, qh)
             delta[sc] += qs
-            delta[hc] -= qh
+            if hc >= 0:
+                H[hc] -= qh
+                delta[hc] -= qh
+            held[k] = (sc, qs, hc, qh)
         nav -= sum(abs(q) * Pz[t, c] * rate[c] for c, q in delta.items())
         out.append(nav)
     return np.array(out)
