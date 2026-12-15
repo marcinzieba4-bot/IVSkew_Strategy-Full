@@ -61,18 +61,28 @@ def features(px, skew):
 _SNAPS = {}
 
 
-def members(u, fund, d):
-    """Tickers of a fund's snapshot in force on date d (the first snapshot before it starts)."""
+def snapshot(u, fund, d):
+    """[(rank, ticker)] of a fund's snapshot in force on date d (the first snapshot before it starts);
+    d=None gives the last snapshot."""
     if fund not in _SNAPS:
         s = u[u.fund == fund]
-        _SNAPS[fund] = [(dt, list(g.ticker)) for dt, g in s.groupby("date")]
+        _SNAPS[fund] = [(dt, sorted(zip(g["rank"], g.ticker))) for dt, g in s.groupby("date")]
     snaps = _SNAPS[fund]
+    if d is None:
+        return snaps[-1][1]
     use = [names for dt, names in snaps if dt <= d]
     return use[-1] if use else snaps[0][1]
 
 
+def members(u, fund, d, lo=1, hi=20):
+    """Tickers ranked lo..hi in the snapshot in force on date d."""
+    return [t for r, t in snapshot(u, fund, d) if lo <= r <= hi]
+
+
 def groups(f, d, names):
     names = [n for n in names if n in f["skew"].columns]
+    if not names:
+        return [], []
     row = pd.DataFrame({k: f[k].loc[d, names] for k in ("skew", "mom", "above_sma", "dd")})[f["valid"].loc[d, names]]
     low, high = row[row["skew"] <= bt.LOW_SKEW], row[row["skew"] >= bt.HIGH_SKEW]
     g1 = low[(low.mom > 0) & low.above_sma.astype(bool)].sort_values("mom", ascending=False)
@@ -143,7 +153,7 @@ def main():
     for fund in list(SECTORS) + ["SPY"]:
         tot = miss = 0
         for i in sig:
-            names = members(u, fund, dates[i])
+            names = members(u, fund, dates[i], hi=100 if fund == "SPY" else 20)
             tot += len(names)
             miss += sum(1 for n in names if n not in px.columns or not np.isfinite(P[i, cols[n]]))
         cov[fund] = miss / tot
@@ -155,6 +165,7 @@ def main():
         "static": {i: {s: SECTORS[s] for s in SECTORS} for i in sig},
         "pit": {i: {s: members(u, s, dates[i]) for s in SECTORS} for i in sig},
     }
+    all_picks = {}
     for name, mem in sector_members.items():
         picks, counts = {}, {}
         for i in sig:
@@ -165,6 +176,7 @@ def main():
             picks[i] = lst
             counts[i] = pd.Series([s for _, s in lst], dtype=object).value_counts().to_dict()
         record(f"sector {name}", run(px, P, cols, sig, picks, dc, 18))
+        all_picks[name] = picks
         rnd = []
         for _ in range(20):
             rp = {}
@@ -183,9 +195,83 @@ def main():
         picks = {i: [(G[i][s][k][0], s) for s in SECTORS if G[i][s][k]] for i in sig}
         record(f"sector pit {lab}", run(px, P, cols, sig, picks, dc, 9))
 
+    # where the static (site) book's profit came from: names that were among the sector ETF's 20
+    # largest holdings at the time vs names that only got there later
+    T = len(px.index)
+    rows, keep = [], {}
+    for i in sig:
+        ranks = {s: {t: r for r, t in snapshot(u, s, dates[i])} for s in SECTORS}
+        keep[i] = []
+        for t, s in all_picks["static"][i]:
+            r = ranks[s].get(t)
+            cls = "top 20 at the time" if r and r <= 20 else ("rank 21-40 at the time" if r else "not in the ETF's top 40 at the time")
+            if cls == "top 20 at the time":
+                keep[i].append((t, s))
+            e, x = i + 1, i + 1 + bt.HOLD
+            if x < T:
+                h = s if np.isfinite(P[e, cols[s]]) else "SPY"
+                rows.append((cls, t, P[x, cols[t]] / P[e, cols[t]] - P[x, cols[h]] / P[e, cols[h]]))
+    dec = pd.DataFrame(rows, columns=["class", "ticker", "rel"])
+    g = dec.groupby("class").rel
+    extra["static book by membership at the time"] = pd.DataFrame({
+        "share of picks": g.size() / len(dec), "avg 6-week return vs ETF": g.mean(),
+        "share of total P&L": g.sum() / dec.rel.sum()}).round(4).to_dict("index")
+    extra["static book: biggest contributors that were not top 20 at the time"] = (
+        dec[dec["class"] != "top 20 at the time"].groupby("ticker").rel.sum().sort_values().tail(10).round(2)[::-1].to_dict())
+    record("sector static, only picks that were top 20 at the time", run(px, P, cols, sig, keep, dc, 18))
+
+    # wider point-in-time universe: the 40 largest holdings of each sector ETF at the time
+    last_snap = lambda s, lo, hi: [t for r, t in snapshot(u, s, None) if lo <= r <= hi]
+
+    def wide(g1r, g3r, mem=lambda s, i, lo, hi: members(u, s, dates[i], lo, hi)):
+        picks, pools = {}, {}
+        for i in sig:
+            lst, pl = [], []
+            for s in SECTORS:
+                for k, r in ((0, g1r), (1, g3r)):
+                    if r is None:
+                        continue
+                    gk = groups(f, dates[i], mem(s, i, *r))[k]
+                    if gk:
+                        lst.append((gk[0], s))
+                        pl.append((s, r))
+            picks[i], pools[i] = lst, pl
+        return picks, pools
+
+    def random_like(pools, slots, n):
+        out = []
+        for _ in range(n):
+            rp = {}
+            for i in sig:
+                lst, used = [], set()
+                for s, r in pools[i]:
+                    pool = [t for t in members(u, s, dates[i], *r)
+                            if t in f["valid"].columns and f["valid"].at[dates[i], t] and t not in used]
+                    if pool:
+                        t = pool[rng.integers(len(pool))]
+                        used.add(t)
+                        lst.append((t, s))
+                rp[i] = lst
+            out.append(metrics(run(px, P, cols, sig, rp, dc, slots), dcs, spy))
+        return pd.DataFrame(out).median().to_dict()
+
+    WIDE = {"G1 and G3 from top 40": ((1, 40), (1, 40), True),
+            "G1 from ranks 21-40, G3 from top 20": ((21, 40), (1, 20), True),
+            "G1 from ranks 21-40, G3 from top 40": ((21, 40), (1, 40), True),
+            "G1 only, ranks 21-40": ((21, 40), None, True),
+            "G1 only, top 40": ((1, 40), None, False)}
+    for lab, (g1r, g3r, rnd) in WIDE.items():
+        picks, pools = wide(g1r, g3r)
+        slots = 18 if g3r else 9
+        record(f"sector pit40 {lab}", run(px, P, cols, sig, picks, dc, slots))
+        if rnd:
+            res[f"sector pit40 {lab} - random (median of 10)"] = random_like(pools, slots, 10)
+    picks, _ = wide((21, 40), (1, 20), mem=lambda s, i, lo, hi: last_snap(s, lo, hi))
+    record("sector Sep-2026 top 40 for all history: G1 from ranks 21-40, G3 from top 20", run(px, P, cols, sig, picks, dc, 18))
+
     # SPX top-100 books hedged with SPY
     last = u[u.fund == "SPY"].date.max()
-    spx_members = {"pit": {i: members(u, "SPY", dates[i]) for i in sig},
+    spx_members = {"pit": {i: members(u, "SPY", dates[i], hi=100) for i in sig},
                    "static": {i: list(u[(u.fund == "SPY") & (u.date == last)].ticker) for i in sig}}
     g_cache = {(k, i): groups(f, dates[i], spx_members[k][i]) for k in spx_members for i in sig}
     for k in ("pit", "static"):

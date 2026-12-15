@@ -20,7 +20,7 @@ A position is entered at the close after the signal, with 10 bp cost per side. `
 - The big bias is survivorship. The universe is today's top-20 holdings, and the top 5 names make up 38% of P&L. Without the 20 biggest 2018-26 winners, CAGR falls from 12.5% to 7.2% (Sharpe 0.74). It still beats every random book drawn from the same reduced universe (median 2.9%, Sharpe 0.07).
 - Read the backtest as an upper bound.
 
-**Point-in-time universes (`pit_universe.py`, `pit_test.py`, output/pit_test.json).** The universe is rebuilt every quarter from the funds' own SEC filings: N-PORT from 2019-09, HTML schedules for 2018-06 to 2019-06, tickers via OpenFIGI. It covers the 20 largest holdings of each sector SPDR at the time, and the 100 largest SPY holdings. Yahoo prices are checked against the quarter-end prices implied by N-PORT.
+**Point-in-time universes (`pit_universe.py`, `pit_test.py`, output/pit_test.json).** The universe is rebuilt every quarter from the funds' own SEC filings: N-PORT from 2019-09, HTML schedules for 2018-06 to 2019-06, tickers via OpenFIGI. It covers the 40 largest holdings of each sector SPDR at the time (with rank; the book uses the top 20), and the 100 largest SPY holdings. Yahoo prices are checked against the quarter-end prices implied by N-PORT.
 
 Same engine and costs as the traded book, to 2026-10-22:
 
@@ -33,6 +33,16 @@ Same engine and costs as the traded book, to 2026-10-22:
 - Applying the actual Sep-2026 holdings to all history gives 16.2%. Most of the backtest edge is survivorship.
 - By leg, point-in-time: G1 (momentum) 2.1%, Sharpe -0.05; G3 (pullbacks) 8.0%, Sharpe 0.58.
 - SPX top-100 at the time, hedged with SPY, N names per group: Sharpe 0.31 to 0.37 for N = 2 to 15. With today's top 100 it shows 19-22%.
+- **The site book's own picks, split by where each name really ranked in its sector ETF at the time.** 74% were top 20 then; they earn +1.0% vs the ETF per 6-week hold and make 41% of P&L. 13% ranked 21-40 then (+3.5%, 25% of P&L). 13% were not in the ETF's top 40 at all (+4.8%, 34% of P&L): TSLA before its 2020 index entry, TRGP, PLTR, AMD and others. Keeping only the picks that were top 20 at the time gives 6.3% CAGR, Sharpe 0.83.
+- **Top 40 per sector at the time.**
+
+  | Variant | CAGR | Sharpe | Random, same pools |
+  |---|---|---|---|
+  | G1 from ranks 21-40, G3 from top 20 | 5.9% | 0.58 | 2.0% |
+  | Both groups from the top 40 | 4.9% | 0.34 | |
+  | G1 only, ranks 21-40 | 3.6% | 0.17 | 2.8% |
+
+  The same 40-name rules on the Sep-2026 lists show 11.4%.
 - 19 delisted names have no Yahoo prices (XLC 26% and XLE 16% of membership) and are left out. PARA's Yahoo series is another security and is excluded too.
 
 Weekly routine: `python alphaquery_today.py --check` says whether the last close is a tranche day; if so, `python alphaquery_today.py --equity <PLN> --lev <x> --record` the morning after. `--record` appends the basket to `output/baskets_traded.csv` and prints the basket to close at the same close. It prints whether the signal day is a tranche day and writes the new basket (`output/todays_list.csv`) and the basket that leaves at the same close (`output/todays_exits.csv`, which needs `output/tranches.csv` from a recent `pnl_daily.py` run). Site refresh: `restore_from_s3.py`, `alphaquery_fill_gap.py`, `pnl_daily.py`, `build_pnl.py`, `site_ivskew.py`, `deploy_site.py --dry-run`, then `deploy_site.py`.

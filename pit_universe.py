@@ -1,7 +1,7 @@
 """Point-in-time universes from the funds' own quarterly holdings filed with the SEC.
 
-  sector top 20: the 20 largest holdings (by value, share classes merged) of each of the 9 sector
-                 SPDRs the strategy trades, at each quarter end
+  sector top 40: the 40 largest holdings (by value, share classes merged) of each of the 9 sector
+                 SPDRs the strategy trades, at each quarter end (rank kept: the book uses the top 20)
   SPX top 100:   the 100 largest holdings of SPY at each quarter end
 
 Sources (cached in data/edgar/):
@@ -61,7 +61,16 @@ MANUAL_NAMES = {"AMCOR PLC": "AMCR", "Adobe Systems, Inc.": "ADBE", "Aetna, Inc.
                 "Crown Castle International Corp. REIT": "CCI", "DowDuPont, Inc.": "DD", "Facebook, Inc. Class": "META",
                 "Marriott International, Inc. Class A": "MAR", "Newmont Mining Corp.": "NEM", "Praxair, Inc.": "LIN",
                 "Simon Property Group, Inc. REIT": "SPG", "Time Warner, Inc.": "TWX",
-                "Twenty-First Century Fox, Inc. Class A": "FOXA"}
+                "Twenty-First Century Fox, Inc. Class A": "FOXA",
+                # ranks 21-40 (both the HTML and the N-PORT spellings)
+                "ANSYS Inc": "ANSS", "Alexion Pharmaceuticals Inc": "ALXN", "Alexion Pharmaceuticals, Inc.": "ALXN",
+                "Cerner Corp": "CERN", "Cerner Corp.": "CERN", "Cimarex Energy Co": "XEC", "Cimarex Energy Co.": "XEC",
+                "D.R. Horton, Inc.": "DHI", "DXC Technology Co.": "DXC", "Express Scripts Holding Co.": "ESRX",
+                "FleetCor Technologies Inc": "CPAY", "FleetCor Technologies, Inc.": "CPAY", "Harris Corp.": "LHX",
+                "KLA-Tencor Corp.": "KLAC", "Kansas City Southern": "KSU", "L3 Technologies, Inc.": "LLL",
+                "McCormick & Co., Inc.": "MKC", "Newfield Exploration Co.": "NFX", "Red Hat, Inc.": "RHT",
+                "Rockwell Collins, Inc.": "COL", "SCANA Corp.": "SCG", "Super Micro Computer Inc": "SMCI",
+                "United Continental Holdings, Inc.": "UAL", "Xilinx Inc": "XLNX", "Xilinx, Inc.": "XLNX"}
 NOT_STOCK = r"SPDR|Securities Lending|Money Market|Liquidity"
 # Yahoo serves another (reused) security under these symbols; checked against the quarter-end
 # prices implied by N-PORT (value / shares), which every other series matches up to splits and spin-offs
@@ -78,6 +87,8 @@ VV_SPLICE = {
     "TFC": [("BBT", "2019-12-09"), ("TFC", None)], "DOC": [("HCP", "2019-11-05"), ("PEAK", "2024-03-01"), ("DOC", None)],
     "COR": [("ABC", "2023-08-30"), ("COR", None)], "BALL": [("BLL", "2022-05-17"), ("BALL", None)],
     "XYZ": [("SQ", "2025-01-21"), ("XYZ", None)], "TT": [("IR", "2020-03-02"), ("TT", None)],
+    "CPAY": [("FLT", "2024-03-25"), ("CPAY", None)], "LHX": [("HRS", "2019-07-01"), ("LHX", None)],
+    "BKR": [("BHGE", "2019-10-18"), ("BKR", None)], "MRSH": [("MMC", "2026-01-15"), ("MRSH", None)],
 }
 
 
@@ -203,7 +214,7 @@ def build():
     n["issuer"] = n["cusip"].str[:6].where(~foreign, n["isin"])
     rk = n.groupby(["date", "fund", "issuer"]).value.sum().groupby(["date", "fund"]).rank(ascending=False).rename("rk")
     n = n.join(rk, on=["date", "fund", "issuer"])
-    near = ((n.fund == "SPY") & (n.rk <= 150)) | ((n.fund != "SPY") & (n.rk <= 40))
+    near = ((n.fund == "SPY") & (n.rk <= 150)) | ((n.fund != "SPY") & (n.rk <= 55))
     n = n[near & ((n.fund == "SPY") | n.fund.isin(TRADED))]
     foreign = n.cusip.isna() | (n.cusip == "000000000")
     cus = figi(sorted(set(n.loc[~foreign, "cusip"])), "cusip")
@@ -211,7 +222,7 @@ def build():
     n = n[~n.name.str.contains(NOT_STOCK)]
     n["ticker"] = [MANUAL.get(k) or (isn.get(k) if f else cus.get(k)) or (MANUAL_ISIN_BY_NAME.get(nm) if f else None)
                    for k, f, nm in zip(n.key, foreign, n.name)]
-    n["ticker"] = n.ticker.str.replace("/", ".", regex=False)
+    n["ticker"] = n.ticker.fillna(n["name"].map(MANUAL_NAMES)).str.replace("/", ".", regex=False)
 
     h = parse_html()
     by_name = n.dropna(subset=["ticker"]).assign(nn=lambda d: d.name.map(norm)).groupby("nn").ticker.agg(lambda s: s.mode()[0])
@@ -231,7 +242,7 @@ def build():
     rows = []
     for (d, f), df in allh.groupby(["date", "fund"]):
         if f in TRADED or f == "SPY":
-            t = top(df, 100 if f == "SPY" else 20)
+            t = top(df, 100 if f == "SPY" else 40)
             rows.append(t.assign(date=d, fund=f))
     u = pd.concat(rows).reset_index(drop=True)[["date", "fund", "rank", "ticker", "name", "value"]]
     return u
