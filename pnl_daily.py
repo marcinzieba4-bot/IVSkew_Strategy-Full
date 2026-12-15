@@ -26,7 +26,8 @@ STOCK_COST, ETF_COST = v.STOCK_COST, v.ETF_COST
 CAPITAL = 100_000
 ETFS = set(bt.SECTORS) | {"SPY"}
 # NYSE full-day closures, used to project planned exit dates past the last close
-HOLIDAYS = ["2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31"]
+HOLIDAYS = ["2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+            "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]
 
 
 def tranche_starts(index):
