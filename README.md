@@ -116,6 +116,8 @@ The sleeve diversifies C but is not a crash hedge:
 | Q4 2018 | +4.2% | |
 | 2022 | +7.7% | |
 
+The C leg in these rows is mean reversion only, on the point-in-time top 100 (the SEC quarter-end holdings in force on each signal day), so the universe has no survivorship. 98.3% of member-weeks have a price and skew. The 1.7% without are mostly takeovers that Yahoo no longer carries (CELG, AGN, ATVI, RTN, AET), plus WBA and a few skew gaps. Random names from the same top 100 in the same 50/50 split give 10.5% at Sharpe 0.78, against the rule's 15.0% and 0.97. The split's Sharpe is 0.74 for 2018-22 and 1.30 for 2022-26.
+
 Its own worst drawdown in the window (-16.4%, Jan 2019 to Mar 26 2020) bottoms on the same days as C's. Stacked on top of C it raises the return but deepens the drawdown. Caveats:
 - The sleeve's numbers come from a long search, and its README expects about two-thirds of them live.
 - It needs single-name and index options on a portfolio-margin account (about $150k+). A CFD broker cannot hold it; under Reg-T only about a quarter of the size fits.

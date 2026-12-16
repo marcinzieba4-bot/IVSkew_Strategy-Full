@@ -105,14 +105,16 @@ def main():
 
     # random names from the same top 100, same weeks and counts, with and without the SMA100 gate
     by_i = {i: g.ticker.values for i, g in mt.pool(L, mn.UNI).groupby("i")}
-    rnd = {"always": [], "gated": [], "only below SMA100": []}
+    rnd = {"always": [], "gated": [], "only below SMA100": [], "50% / 50% dispersion sleeve": []}
     for _ in range(mn.N_RANDOM):
         rp = defaultdict(list)
         for i, v in longs.items():
             c = by_i.get(i, np.array([]))
             if len(v) and len(c):
                 rp[i] = [(t, None) for t in rng.choice(c, size=min(len(v), len(c)), replace=False)]
-        rnd["always"].append(mn.describe(series(rp).reindex(win), rf, spy))
+        r_rnd = series(rp).reindex(win)
+        rnd["always"].append(mn.describe(r_rnd, rf, spy))
+        rnd["50% / 50% dispersion sleeve"].append(mn.describe(blend([r_rnd, dfn], [0.5, 0.5]), rf, spy))
         rnd["gated"].append(mn.describe(series(gate(rp, 100)).reindex(win), rf, spy))
         rnd["only below SMA100"].append(mn.describe(series(gate(rp, 100, False)).reindex(win), rf, spy))
     for lab, rows in rnd.items():
