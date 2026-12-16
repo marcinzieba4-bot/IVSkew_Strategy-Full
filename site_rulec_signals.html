@@ -76,7 +76,7 @@ $('strip').innerHTML = [
 ].map(([k, v, s]) => `<div><span>${k}</span><b class="${cls(parseFloat(v.replace('−','-')))}">${v}</b><small>${s}</small></div>`).join('');
 const best = pos.slice().sort((a,b) => b.rel - a.rel), up = pos.filter(p => p.rel > 0).length;
 const invested = pos.reduce((a, p) => a + p.weight, 0);
-let lede = `A new basket of up to 10 large-cap stocks is added every week and held for ${wk} weeks, so the book is ${D.baskets} overlapping baskets, each with a sixth of the capital. `;
+let lede = `A new basket of up to 10 large-cap stocks is added every week and held for ${wk} weeks, so the book is ${D.baskets} overlapping baskets, each with a sixth of the capital and at most a fifth of a basket in any one stock. `;
 if (pos.length) {
   lede += `Together they hold <b>${pos.length} stocks</b>, about ${Math.round(invested * 100)}% of capital; the rest is in T-bills. There is no hedge. ` +
     `Added at the last rebalance: ${D.added.length ? D.added.join(', ') : 'none (no stock qualified)'}. Leaving at the next: ${D.leaving.length ? D.leaving.join(', ') : 'none'} (a stock stays if a newer basket still holds it). ` +

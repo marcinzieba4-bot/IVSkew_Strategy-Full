@@ -25,6 +25,7 @@ import pnl_daily as pdl
 from site_ivskew import HERE, OUT, SECTOR_NAMES, risk_stats
 
 NAME = "IV Skew Reversal"
+CAP = 5    # no stock gets more than 1/CAP of its basket (meanrev_sizing.py)
 SECTORS = {**SECTOR_NAMES, "XLF": "Financials", "XLRE": "Real Estate", "SPY": "Other"}
 
 
@@ -41,7 +42,7 @@ def model():
     L = mt.candidates(px, f, u, sig)
     sec = {(i, t): s for i, t, s, un in zip(L.i, L.ticker, L.sector, L.uni) if un == "spx"}
     pk = {i: [(t, None) for t, _ in v] for i, v in mt.picks(L, mn.UNI, mn.THR, mn.PB, mn.KEY).items()}
-    its = mt.items(pk, sig, mn.HOLD, "none", P, cols, f["dd"].values, fc, 10, full=True)
+    its = mt.items(pk, sig, mn.HOLD, "none", P, cols, f["dd"].values, fc, 10, full=True, cap=CAP)
     meta = [(i, t) for i in sig for t, _ in pk.get(i, ())]
     nav = pd.Series(mt.run(P, its, dc, t0, rate), index=px.index[t0:])
     return px, P, cols, sig, its, meta, sec, nav, dcs

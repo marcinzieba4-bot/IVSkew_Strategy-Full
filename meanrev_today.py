@@ -4,7 +4,8 @@
             pit_universe.py after each quarter's N-PORT filing to roll it forward)
   signal    AlphaQuery 90-day IV skew >= 5 vol points and close at least 12% below the 60-day high
   basket    up to 10 names, deepest pullback first, bought at the next close, held 30 trading days
-  sizing    each weekly basket gets 1/6 of lev x equity, split equally over the names found
+  sizing    each weekly basket gets 1/6 of lev x equity, split equally over the names found, but no
+            stock gets more than 1/5 of the basket (with fewer than 5 names the rest stays in cash)
 
 Same weekly calendar as alphaquery_today.py (signal every backtest.STEP trading days from
 backtest.START). Skew is read the same way: the public AlphaQuery page, then its chart when the page
@@ -31,6 +32,7 @@ from alphaquery_fill_gap import chart
 from fetch_data import fetch_yahoo
 
 THR, PB, N, HOLD = 5.0, -0.12, 10, 30
+CAP = 5        # no stock gets more than 1/CAP of its basket (meanrev_sizing.py)
 SECTORS = list(bt.SECTORS) + ["XLF", "XLRE"]
 
 
@@ -181,12 +183,16 @@ def main():
         fx = live_price("USDPLN=X")
         basket_pln = a.lev * a.equity / m
         if len(L):
-            per = basket_pln / len(L) / fx
+            k_div = max(len(L), CAP)
+            per = basket_pln / k_div / fx
             L["price"] = [live_price(t.replace(".", "-")) for t in L.ticker]
             L["usd"] = round(per)
             L["units"] = (per / L.price).round(1)
-            print(f"\nSIZES at {a.lev:g}x of {a.equity:,.0f} PLN: this basket {basket_pln:,.0f} PLN (1/{m}) over {len(L)} names = "
-                  f"{basket_pln / len(L):,.0f} PLN = ${per:,.0f} each | USD/PLN {fx:.4f} | no hedge")
+            print(f"\nSIZES at {a.lev:g}x of {a.equity:,.0f} PLN: this basket {basket_pln:,.0f} PLN (1/{m}), "
+                  f"{len(L)} names at 1/{k_div} of it = {basket_pln / k_div:,.0f} PLN = ${per:,.0f} each | "
+                  f"USD/PLN {fx:.4f} | no hedge")
+            if len(L) < CAP:
+                print(f"  cap 1/{CAP} per stock: {basket_pln * (1 - len(L) / CAP):,.0f} PLN of this basket stays in cash")
             print(L[["ticker", "sector", "price", "units"]].to_string(index=False))
     if a.record and not k:
         record(L.drop(columns=[c for c in ("price", "usd") if c in L]), entry, cbd)

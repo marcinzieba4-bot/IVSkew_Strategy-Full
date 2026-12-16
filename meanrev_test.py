@@ -88,10 +88,11 @@ def slots(uni):
     return 9 if uni.startswith("S") else 10
 
 
-def items(pk, sig, hold, rule, P, cols, DD, fc, n_slots, full=False):
+def items(pk, sig, hold, rule, P, cols, DD, fc, n_slots, full=False, cap=1):
     """(entry, exit, stock col, hedge col, weight) for every position, exits moved up by the rule.
     A hedge of None means an unhedged long (hedge col -1). full=True splits each basket's 1/(hold/5)
-    of capital over the names found instead of a fixed 1/n_slots per name."""
+    of capital over the names found instead of a fixed 1/n_slots per name; cap=k keeps any one name at
+    most 1/k of the basket (fewer than k names leave the rest of the basket in cash)."""
     T = P.shape[0]
     m = hold // bt.STEP
     stop = float(rule.split("stop")[1]) / 100 if "stop" in rule else None
@@ -99,7 +100,7 @@ def items(pk, sig, hold, rule, P, cols, DD, fc, n_slots, full=False):
     for i in sig:
         e = i + 1
         lst = pk.get(i, ())
-        w = 1 / (m * len(lst)) if full and lst else 1 / (n_slots * m)
+        w = 1 / (m * max(len(lst), cap)) if full and lst else 1 / (n_slots * m)
         for t, h in lst:
             sc = cols[t]
             hc = -1 if h is None else (cols[h] if np.isfinite(P[e, cols[h]]) else cols["SPY"])

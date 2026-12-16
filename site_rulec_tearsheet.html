@@ -90,7 +90,7 @@
     <ul>
       <li><b>Universe:</b> the 100 largest holdings of SPY on each date, taken from the fund's quarterly SEC filings. The backtest only ever picks from companies that were large at the time, so it has no survivorship bias.</li>
       <li><b>Signal:</b> a large-cap stock after a sharp pullback whose 90-day options skew shows investors paying up for downside protection. The deepest pullbacks are bought first, up to ten per week.</li>
-      <li><b>Sizing:</b> each weekly basket gets a sixth of capital, split equally over the names that qualify. A week with no qualifying name stays in T-bills, so the book is not always fully invested.</li>
+      <li><b>Sizing:</b> each weekly basket gets a sixth of capital, split equally over the names that qualify, but no stock gets more than a fifth of its basket. A week with fewer than five qualifying names keeps the rest of its share in T-bills, so the book is usually not fully invested.</li>
       <li><b>Schedule:</b> signals are taken at the close and executed at the next close. A new basket starts every five trading days and is held 30 trading days (about six weeks). The basket leaving and the one entering are traded together, so a stock held by both is not sold and rebought.</li>
       <li><b>No hedge:</b> the book is long only, and its beta to SPY has been about 1 when fully invested. Its edge over the market comes from which stocks it buys and when.</li>
       <li><b>What we tested and dropped:</b> a momentum sleeve, sector-ETF hedges and a trend filter on SPY. On survivorship-free universes the momentum side added nothing, and the trend filter removed the best trades, which come after sell-offs.</li>
