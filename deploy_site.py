@@ -1,4 +1,8 @@
-"""Publish Long/Short IV Skew pages to zembihf.xyz (S3 s3bucketmz/veerock-site/static + CloudFront).
+"""Publish the IV Skew pages to zembihf.xyz (S3 s3bucketmz/veerock-site/static + CloudFront).
+
+Since 2026-12-16 the pages show IV Skew Reversal (rule C, site_rulec.py) at the same URLs and in the same
+card slots as the earlier Long/Short IV Skew; rename() turns the old display names on the strategies page and
+the home card into the new ones (and points the home card's React link at the signals page).
 
   python deploy_site.py --dry-run   # build patched files into output/site_patched/, upload nothing
   python deploy_site.py             # back up, upload, patch, invalidate
@@ -12,6 +16,7 @@ What it does (idempotent: a second run does not duplicate anything):
   3. index.html (Strategy Desk): adds a fifth card linking to the signals article, in BOTH the
      server HTML and the React (RSC) payload so hydration keeps it; "Four" -> "Five" strategies
   4. data/strategy_desk.json: sets the "longshort-ivskew" signal line (other entries untouched)
+  5. rename(): the display names, card subtitle, card tile and tab blurb of IV Skew Reversal
 Every file it overwrites is first copied to veerock-site/backups/<UTC>-veerock-site-static-<path>.
 Credentials: AWS_Key / AWS_Pass.
 """
@@ -33,6 +38,23 @@ CARD_SUB = "US sector equities vs sector ETFs"
 OLD_BLURB = "up to 18 long names across nine SPDR sectors, each paired with a short in its sector ETF."
 NEW_BLURB = ("a new basket of up to 18 long names across nine SPDR sectors every week, each held six weeks "
              "and paired with a short in its sector ETF.")
+NAME = "IV Skew Reversal"
+PNL = os.path.join(HERE, "output", "pnl_rulec.json")
+_LEAD = "Sector-neutral US equities driven by options-market skew: "
+_BLURB_C = ("Long-only US large caps bought after sharp pullbacks that the options market fears most: a new basket of up "
+            "to ten of the 100 largest S&amp;P 500 companies every week, each held six weeks.")
+RENAMES = [("Long/Short IV Skew", NAME), (CARD_SUB, "US large caps, long only"),
+           ('9 sectors</div><div class="text-vr-faint text-xs">Long stock / short sector ETF',
+            'Top 100</div><div class="text-vr-faint text-xs">S&amp;P 500 names, long only'),
+           (_LEAD + OLD_BLURB, _BLURB_C), (_LEAD + NEW_BLURB, _BLURB_C),
+           ('\\"href\\":\\"/strategies/longshort-ivskew/\\"', '\\"href\\":\\"' + SIGNALS + '\\"')]
+
+
+def rename(html):
+    """Old display strings -> IV Skew Reversal (idempotent: nothing to replace on later runs)."""
+    for a, b in RENAMES:
+        html = html.replace(a, b)
+    return html
 
 
 def session():
@@ -40,7 +62,7 @@ def session():
 
 
 def note_text():
-    d = json.load(open(os.path.join(HERE, "output", "pnl.json")))["stats"]["A"]
+    d = json.load(open(PNL))["stats"]["A"]
     return f"Backtest +{d['cagr'] * 100:.1f}% CAGR · {d['sharpe']:.2f} Sharpe · −{abs(d['maxdd']) * 100:.1f}% max DD"
 
 
@@ -88,7 +110,7 @@ def patch_strategies(html, stats):
 def refresh_strategies(html, stats):
     """Keep the activated card's backtest figures and the tab blurb current (idempotent)."""
     before = html
-    html = html.replace(OLD_BLURB, NEW_BLURB)
+    html = rename(html)
     k = html.find(f"onclick=\"loadStrategy('{ID}',document")
     assert k > 0, "IV Skew overview card not found"
     a = html.rfind('<div class="card-hover', 0, k)
@@ -192,7 +214,7 @@ def patch_home(html, note, card):
     before = html
     if f"sd-pfval-{ID}" not in html:
         html = _insert_card(html, note)
-    html = set_card_perf(html, card)
+    html = set_card_perf(rename(html), card)
     assert html.count(f"sd-pfval-{ID}") == 2 and html.count(f"sd-sigtext-{ID}") == 2
     return html, html != before
 
@@ -219,7 +241,7 @@ def main():
     dry = "--dry-run" in sys.argv
     s3 = session().client("s3")
     get = lambda k: s3.get_object(Bucket=BUCKET, Key=ROOT + k)["Body"].read().decode("utf-8")  # noqa: E731
-    stats = json.load(open(os.path.join(HERE, "output", "pnl.json")))["stats"]["A"]
+    stats = json.load(open(PNL))["stats"]["A"]
     note = note_text()
     changes = {}
     for k in ("Strategies/LongShortIVSkew/index.html", "Strategies/LongShortIVSkew/signals/index.html"):

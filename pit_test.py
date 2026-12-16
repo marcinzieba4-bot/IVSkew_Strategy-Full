@@ -31,7 +31,10 @@ ETFS = pdl.ETFS
 M = bt.HOLD // bt.STEP
 
 
-def load():
+def load(extend=False):
+    """extend=True adds the AlphaQuery skew that pit_refresh.py keeps in output/pit_skew_aq.csv after the
+    VolVue archive ends, so the data run to the latest close (the live site); the research scripts use the
+    archive alone, so their results do not move."""
     px = pd.read_csv(os.path.join(bt.DATA, "prices.csv"), index_col=0, parse_dates=True).sort_index()
     extra = pd.read_csv(os.path.join(bt.DATA, "pit_prices.csv"), index_col=0, parse_dates=True).sort_index()
     px = px.join(extra[[c for c in extra if c not in px]], how="left")
@@ -39,6 +42,10 @@ def load():
     sk = pd.read_csv(os.path.join(bt.DATA, "pit_skew.csv"), index_col=0, parse_dates=True)
     v = pd.read_csv(os.path.join(bt.DATA, "volvue_skew90.csv"), parse_dates=["date"])
     stat = v.pivot_table(index="date", columns="ticker", values="iv_skew_90")
+    if extend and os.path.exists(os.path.join(bt.OUT, "pit_skew_aq.csv")):
+        aq = pd.read_csv(os.path.join(bt.OUT, "pit_skew_aq.csv"), parse_dates=["date"])
+        aq = aq[aq.date > sk.index.max()].pivot_table(index="date", columns="ticker", values="iv_skew_90")
+        sk = pd.concat([sk, aq.reindex(columns=sk.columns.union(aq.columns))]).sort_index()
     skew = sk.combine_first(stat)
     skew = skew.mask((skew < -10) | (skew > 40))
     px = px.loc[:sk.index.max()]
