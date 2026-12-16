@@ -123,6 +123,21 @@ Its own worst drawdown in the window (-16.4%, Jan 2019 to Mar 26 2020) bottoms o
 - It needs single-name and index options on a portfolio-margin account (about $150k+). A CFD broker cannot hold it; under Reg-T only about a quarter of the size fits.
 
 
+**Sizing of rule C (`meanrev_sizing.py`, output/meanrev_sizing.json), 2018-06..2026-12-15, unhedged.** Each weekly basket gets 1/6 of capital. With n names and a cap k, each name gets 1/(6 x max(n, k)): k=1 is full-basket sizing, k=10 is fixed 1/10.
+
+Of 430 weekly baskets, 75 found no name, 58 found one and 60 found two. Under full sizing a single stock was above 30% of the book on 416 days. The peak was AT&T at 74% in August 2023.
+
+| Cap per stock | CAGR | Vol | Sharpe | MaxDD | Avg invested | Largest stock: avg / peak | CAGR if cash earns 0 |
+|---|---|---|---|---|---|---|---|
+| none (full basket) | 18.3% | 23.7% | 0.71 | -30.4% | 82% | 20% / 74% | 17.6% |
+| 1/2 of a basket | 17.2% | 23.2% | 0.69 | -30.4% | 75% | 16% / 49% | 16.4% |
+| 1/3 | 16.8% | 22.4% | 0.69 | -28.9% | 68% | 13% / 33% | 15.7% |
+| 1/5 | 16.0% | 21.1% | 0.68 | -26.7% | 59% | 10% / 20% | 14.6% |
+| 1/10 (fixed) | 15.0% | 19.2% | 0.68 | -26.7% | 45% | 7% / 11% | 13.2% |
+| SPY | 13.1% | 19.2% | 0.60 | -33.7% | | | |
+
+The Sharpe is nearly flat across caps, so a cap mainly lowers exposure and single-stock risk. Return falls about in step with the capital invested. A stock that has dropped and is bought again by later baskets adds to returns. Skipping names already held ("no repeat") cuts the full-basket CAGR to 14.3% at a 0.66 Sharpe, so it is not worth it.
+
 Weekly routine (rule C, since 2026-12-16): `python meanrev_today.py --check`; on a tranche day, `python meanrev_today.py --equity <PLN> --lev <x> --record` the morning after. It reads AlphaQuery skew for the 100 largest SPY holdings in the latest SEC snapshot and buys up to 10 names with skew >= 5 that are at least 12% below their 60-day high, deepest first. Each basket gets 1/6 of lev x equity, split over the names found. It is unhedged and held 30 trading days. `--record` appends to `output/c_baskets_traded.csv` and lists what closes at the same close: the rule C basket from 30 days earlier, and, while the old book winds down, the old 18-slot basket from `output/baskets_traded.csv` with its sector-ETF shorts. Roll the universe forward after each quarter's N-PORT filing with `python pit_universe.py`.
 
 Site (IV Skew Reversal, rule C, since 2026-12-16, same URLs as the old Long/Short IV Skew pages): `restore_from_s3.py`, `pit_refresh.py`, `site_rulec.py`, `deploy_site.py --dry-run`, then `deploy_site.py`. `pit_refresh.py` appends AlphaQuery's chart skew for the current top 100 to `output/pit_skew_aq.csv`. The chart only reaches back about three months, so that file is the record after the VolVue archive ends. `pit_test.load(extend=True)` reads it; the research scripts don't, so their numbers stay fixed. `site_rulec.py` writes the model book (unhedged, full-basket sizing) to `output/pnl_rulec.json` and the two pages.
